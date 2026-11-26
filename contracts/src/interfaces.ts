@@ -149,6 +149,7 @@ export interface VariableBinding {
   localVarId: string;
   displaySymbol: string;
   kindId: string;
+  sourceFactId?: string;
   rawText: string | null;
   rawValue: number | null;
   rawUnit: string | null;

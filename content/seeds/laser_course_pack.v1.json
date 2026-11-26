@@ -4044,6 +4044,7 @@
           "displaySymbol": "ω_f",
           "kindId": "radius",
           "definition": "焦面光斑半径",
+          "objectRole": "focal",
           "canonicalUnitId": "m",
           "domain": {
             "min": 0,
@@ -4656,6 +4657,7 @@
           "displaySymbol": "ω₀",
           "kindId": "radius",
           "definition": "束腰半径",
+          "objectRole": "waist",
           "canonicalUnitId": "m",
           "domain": {
             "min": 0,
@@ -6115,5 +6117,5 @@
       "examples": []
     }
   ],
-  "checksum": "sha256:b88298b591393517c2aeb223eec43f8f330e7104edc46d9c9d053815180be557"
+  "checksum": "sha256:36d44fb3a0368079a0dd4c0650dd94744e5592f958da4dec2329f6b51bff7359"
 }

@@ -162,8 +162,10 @@ export class GeneralFormulaSolver implements FormulaSolver {
         if (strictHalf.length > 0) {
           candidates = strictHalf;
         } else {
-          // 未注明半角/全角时允许默认按半角匹配，但严格拒绝明确标注为 full_angle 的量
-          candidates = candidates.filter((f) => f.roleHint !== 'full_angle');
+          // 未注明半角/全角时允许默认按半角匹配，但严格拒绝明确标注为 full_angle 或 ideal 的量
+          candidates = candidates.filter(
+            (f) => f.roleHint !== 'full_angle' && f.roleHint !== 'ideal',
+          );
         }
       } else if (slot.objectRole) {
         const byRole = candidates.filter(
@@ -251,6 +253,7 @@ export class GeneralFormulaSolver implements FormulaSolver {
         localVarId: slot.localVarId,
         displaySymbol: slot.displaySymbol,
         kindId: slot.kindId,
+        sourceFactId: matchedFact.factId,
         rawText: matchedFact.span?.rawText ?? `${matchedFact.numericValue} ${conv.originalUnitSymbol}`,
         rawValue: matchedFact.numericValue!,
         rawUnit: conv.originalUnitSymbol,

@@ -34,7 +34,8 @@ async function loadHealth() {
   try {
     const res = await fetch('/api/health');
     const data = await res.json();
-    bar.textContent = `SQLite ${data.sqliteVersion} · Schema v${data.schemaVersion} · FTS5: 可用 · 已发布条目: ${data.publishedCount} 条 · 本地地址: ${data.bindHost}`;
+    const modeTag = data.branchMode === 'multi-step-chaining' ? ` · 多步链式推导(≤${data.maxChainDepth}步)` : '';
+    bar.textContent = `SQLite ${data.sqliteVersion} · Schema v${data.schemaVersion} · FTS5: 可用 · 已发布条目: ${data.publishedCount} 条${modeTag} · 本地地址: ${data.bindHost}`;
   } catch (err) {
     bar.textContent = `状态获取失败: ${err.message}`;
   }
@@ -65,8 +66,91 @@ function renderFacts(queryFacts) {
   }
 }
 
+function renderChainResults(chainResults) {
+  const container = document.getElementById('chain-results');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!Array.isArray(chainResults) || chainResults.length === 0) {
+    return;
+  }
+
+  for (const ch of chainResults) {
+    const card = document.createElement('div');
+    card.className = 'card chain-card';
+
+    const header = document.createElement('div');
+    header.className = 'cand-header';
+    const title = document.createElement('div');
+    title.className = 'cand-title';
+    title.textContent = `多步自动链式推导（${ch.totalSteps} 步）→ 求 ${ch.targetSymbol}`;
+    const badge = document.createElement('span');
+    badge.className = 'status-pill chain-pill';
+    badge.textContent = `已自动串联 ${ch.totalSteps} 个公式`;
+    header.append(title, badge);
+    card.appendChild(header);
+
+    const flow = document.createElement('div');
+    flow.className = 'muted-text';
+    flow.style.marginBottom = '8px';
+    flow.textContent = `推导链：${ch.flowSummary}`;
+    card.appendChild(flow);
+
+    const ans = document.createElement('div');
+    ans.className = 'answer-box';
+    ans.textContent = `${ch.targetSymbol} ≈ ${ch.finalAnswer.formattedValue} ${ch.finalAnswer.unitSymbol}（未舍入：${ch.finalAnswer.rawValue}）`;
+    card.appendChild(ans);
+
+    const texGrid = document.createElement('div');
+    texGrid.className = 'chain-tex-list';
+    for (const st of ch.stepChain) {
+      const item = document.createElement('div');
+      item.className = 'chain-step-formula';
+      const lbl = document.createElement('div');
+      lbl.className = 'muted-text';
+      lbl.textContent = `第 ${st.stepIndex} 步 · ${st.title} ⇒ ${st.producedSymbol} ≈ ${st.producedFormatted} ${st.producedUnit}`;
+      const texEl = document.createElement('div');
+      texEl.className = 'formula-preview';
+      renderTexSafe(texEl, st.displayTex, st.displayText);
+      item.append(lbl, texEl);
+      texGrid.appendChild(item);
+    }
+    card.appendChild(texGrid);
+
+    const stepsBox = document.createElement('div');
+    stepsBox.className = 'steps-box';
+    const stepsHeader = document.createElement('div');
+    stepsHeader.className = 'steps-header';
+    const stepsTitle = document.createElement('strong');
+    stepsTitle.textContent = '多步联合标准解题过程（可直接抄写）';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.textContent = '复制联合过程';
+    copyBtn.addEventListener('click', () => {
+      const plain = ch.combinedSteps.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(plain).then(() => {
+          copyBtn.textContent = '已复制';
+          setTimeout(() => { copyBtn.textContent = '复制联合过程'; }, 1500);
+        });
+      }
+    });
+    stepsHeader.append(stepsTitle, copyBtn);
+    stepsBox.appendChild(stepsHeader);
+    for (const s of ch.combinedSteps) {
+      const line = document.createElement('div');
+      line.className = 'step-line';
+      line.textContent = s;
+      stepsBox.appendChild(line);
+    }
+    card.appendChild(stepsBox);
+
+    container.appendChild(card);
+  }
+}
+
 function renderExamResult(data) {
   renderFacts(data.queryFacts);
+  renderChainResults(data.chainResults);
 
   const banner = document.getElementById('exam-banner');
   banner.className = 'hidden';

@@ -948,7 +948,7 @@ addEntry({
   source: '《激光器件及测试技术》9.2',
   slots: [
     { slotId: 'slot-ffd-th', localVarId: 'theta', displaySymbol: 'θ', kindId: 'angle', definition: '远场半角发散角', canonicalUnitId: 'rad', domain: { min: 0, minInclusive: false } },
-    { slotId: 'slot-ffd-wf', localVarId: 'wf', displaySymbol: 'ω_f', kindId: 'radius', definition: '焦面光斑半径', canonicalUnitId: 'm', domain: { min: 0, minInclusive: false } },
+    { slotId: 'slot-ffd-wf', localVarId: 'wf', displaySymbol: 'ω_f', kindId: 'radius', definition: '焦面光斑半径', objectRole: 'focal', canonicalUnitId: 'm', domain: { min: 0, minInclusive: false } },
     { slotId: 'slot-ffd-f', localVarId: 'f', displaySymbol: 'f', kindId: 'focal_length', definition: '聚焦透镜焦距', canonicalUnitId: 'm', domain: { min: 0, minInclusive: false, nonzero: true } },
   ],
   solveForms: [
@@ -1191,7 +1191,7 @@ addEntry({
   source: '《激光器件及测试技术》9.3',
   slots: [
     { slotId: 'slot-zr-z', localVarId: 'zr', displaySymbol: 'z_R', kindId: 'distance', definition: '瑞利长度', canonicalUnitId: 'm', domain: { min: 0, minInclusive: false } },
-    { slotId: 'slot-zr-w0', localVarId: 'w0', displaySymbol: 'ω₀', kindId: 'radius', definition: '束腰半径', canonicalUnitId: 'm', domain: { min: 0, minInclusive: false } },
+    { slotId: 'slot-zr-w0', localVarId: 'w0', displaySymbol: 'ω₀', kindId: 'radius', definition: '束腰半径', objectRole: 'waist', canonicalUnitId: 'm', domain: { min: 0, minInclusive: false } },
     { slotId: 'slot-zr-lam', localVarId: 'w', displaySymbol: 'λ', kindId: 'wavelength', definition: '激光波长', canonicalUnitId: 'm', domain: { min: 0, minInclusive: false, nonzero: true } },
   ],
   solveForms: [

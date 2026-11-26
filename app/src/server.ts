@@ -8,6 +8,7 @@ import { dirname, extname, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { FormulaPack, FormulaRevision } from '../../contracts/src/models.ts';
 import type { ImportDecision, UserOverrides } from '../../contracts/src/interfaces.ts';
+import { SOLVE_STATUS } from '../../contracts/src/interfaces.ts';
 import { loadLaserCourseSeedPack } from '../../contracts/src/fixtures/optics_samples.ts';
 import { FormulaStorage } from '../../storage/src/formula_store.ts';
 import { RuleBasedFormulaParser } from '../../retrieval/src/parser.ts';
@@ -16,6 +17,7 @@ import {
   GeneralFormulaSolver,
   validateFormulaRevision,
 } from '../../solver/src/general_solver.ts';
+import { MAX_CHAIN_DEPTH, MultiStepChainSolver } from '../../solver/src/chain_solver.ts';
 import { fitLidtLinearLeastSquares, type LidtDataPoint } from '../../solver/src/lidt_fitter.ts';
 import { solveOpticsFrequency, type OpticsSolveInput } from '../../solver/src/optics_demo_solver.ts';
 
@@ -123,7 +125,11 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
     const parser = new RuleBasedFormulaParser({ units, quantityKinds, aliases });
     const searcher = new DualIndexCandidateSearcher(store, { aliases });
     const solver = new GeneralFormulaSolver({ units, quantityKinds, constants });
-    return { units, quantityKinds, aliases, constants, parser, searcher, solver };
+    const chainSolver = new MultiStepChainSolver(
+      { units, quantityKinds, constants },
+      store.listPublishedRevisions(),
+    );
+    return { units, quantityKinds, aliases, constants, parser, searcher, solver, chainSolver };
   };
 
   const server = createServer(async (req, res) => {
@@ -136,6 +142,8 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
         sendJson(res, 200, {
           status: 'ok',
           offlineMode: true,
+          branchMode: 'multi-step-chaining',
+          maxChainDepth: MAX_CHAIN_DEPTH,
           bindHost: host,
           sqliteVersion: store.getSqliteVersion(),
           schemaVersion: store.getSchemaVersion(),
@@ -215,7 +223,7 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
         const overrides = payload.overrides;
         const limit = typeof payload.limit === 'number' ? payload.limit : 5;
 
-        const { parser, searcher, solver } = getPackRuntime();
+        const { parser, searcher, solver, chainSolver } = getPackRuntime();
         const queryFacts = parser.parse(text, overrides);
         const allCandidates = searcher.search(
           queryFacts,
@@ -243,11 +251,25 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
           };
         });
 
+        // 对单步尚未算出的目标量执行受限深度的多步自动链式推导
+        const solvedTargetKinds = new Set<string>();
+        for (const r of results) {
+          if (r.solveResult.status === SOLVE_STATUS.COMPUTABLE && r.solveResult.solveFormId) {
+            const sf = r.revision.solveForms.find((s) => s.solveFormId === r.solveResult.solveFormId);
+            const targetSlot = sf ? r.revision.slots.find((sl) => sl.slotId === sf.targetSlotId) : undefined;
+            if (targetSlot) {
+              solvedTargetKinds.add(targetSlot.kindId);
+            }
+          }
+        }
+        const chainResults = chainSolver.solveChains(queryFacts, solvedTargetKinds, overrides);
+
         sendJson(res, 200, {
-          hasReliableMatch,
+          hasReliableMatch: hasReliableMatch || chainResults.length > 0,
           queryFacts,
           results,
           excludedCandidates,
+          chainResults,
         });
         return;
       }

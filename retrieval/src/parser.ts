@@ -275,6 +275,8 @@ export class RuleBasedFormulaParser implements FormulaParser {
     else if (/最小/.test(win)) roleHint = 'min';
     else if (/物距/.test(win)) roleHint = 'object';
     else if (/像距/.test(win)) roleHint = 'image';
+    else if (/焦面/.test(win)) roleHint = 'focal';
+    else if (/束腰/.test(win)) roleHint = 'waist';
 
     let kinds: string[] = [];
     if (/(?:波长|λ)/.test(win)) kinds.push('wavelength');

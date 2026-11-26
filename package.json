@@ -8,7 +8,7 @@
     "sync:vendor": "node scripts/sync-vendor.ts",
     "build:pack": "node scripts/build-course-pack.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test qa/tests/m0.test.ts qa/tests/m1_storage.test.ts qa/tests/m2_m3_engine.test.ts qa/tests/exam_2025_2026.test.ts",
+    "test": "node --test qa/tests/m0.test.ts qa/tests/m1_storage.test.ts qa/tests/m2_m3_engine.test.ts qa/tests/exam_2025_2026.test.ts qa/tests/multi_step_chain.test.ts",
     "demo:server": "node app/src/server.ts",
     "m0:verify": "npm run typecheck && node --test qa/tests/m0.test.ts"
   },

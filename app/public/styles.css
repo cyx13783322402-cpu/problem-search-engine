@@ -291,3 +291,24 @@ canvas {
   border-radius: 6px;
   background: #fff;
 }
+
+.chain-card {
+  border: 2px solid #1a5cd7;
+  background: #fbfdff;
+}
+.status-pill.chain-pill {
+  background: #e8f0fe;
+  color: var(--primary);
+}
+.chain-tex-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.chain-step-formula {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+}

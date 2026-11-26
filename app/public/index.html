@@ -10,7 +10,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="badge-offline">100% 本地离线</span>
+      <span class="badge-offline">100% 本地离线 · 多步自动链式推导版</span>
       <h1>开卷考试公式辅助工具（激光器件及测试技术 + 基础三科）</h1>
     </div>
     <div id="health-bar" class="health-bar">正在初始化 SQLite FTS5 与本地 KaTeX...</div>
@@ -36,6 +36,15 @@
         <hr class="divider">
         <h2>真题与典型测试场景</h2>
         <div class="preset-list">
+          <button type="button" class="preset-btn" data-prompt="某 355 nm 重复脉冲紫外激光器，单脉冲能量 0.3 mJ，重复频率 10 kHz，光束直径 3 mm，求平均辐照度 E 和所需护目镜 OD 值。">
+            多步① · 脉冲能量+重频+束径 → 辐照度与 OD
+          </button>
+          <button type="button" class="preset-btn" data-prompt="某 1064 nm 激光器束腰直径 0.8 mm，经焦距 250 mm 透镜聚焦后焦面光斑半径 0.5 mm，求光束质量因子 M²。">
+            多步② · 焦距+焦面光斑+束腰直径 → M²
+          </button>
+          <button type="button" class="preset-btn" data-prompt="某激光器单脉冲能量 0.2 mJ，重复频率 1 kHz，束腰半径 0.4 mm，经焦距 250 mm 透镜聚焦后焦面光斑半径 0.5 mm，求激光亮度 B。">
+            多步③ · 3步联算 → 激光亮度 B（含半径转直径）
+          </button>
           <button type="button" class="preset-btn" data-prompt="某 532 nm 半导体泵浦固体激光器，测得束腰直径 d₀ = 0.6 mm，远场全角发散角 Θ = 2.4 mrad（全角），输出功率 P = 1.2 W，求光束质量因子 M² 和亮度 B。">
             难题1 · 全角发散角求 M² 与亮度 B
           </button>
@@ -85,6 +94,7 @@
 
       <section class="panel right-panel">
         <div id="exam-banner" class="hidden"></div>
+        <div id="chain-results" class="candidates-list"></div>
         <div id="exam-candidates" class="candidates-list"></div>
         <details id="excluded-section" class="card hidden">
           <summary>已排除的冲突候选（点击展开原因）</summary>
