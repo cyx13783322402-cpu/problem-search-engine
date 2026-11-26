@@ -1,0 +1,504 @@
+{
+  "packFormatVersion": "1.0",
+  "packId": "pack-optics-m0-seed",
+  "packVersion": "0.1.0",
+  "dictionaryVersion": "0.1.0",
+  "constantsVersion": "2026.11-bipm",
+  "createdAt": "2026-11-26T20:00:00+08:00",
+  "checksum": "m0-seed-v1",
+  "quantityKinds": [
+    {
+      "kindId": "frequency",
+      "zhName": "频率",
+      "defaultSymbol": "f",
+      "dimension": { "length": 0, "mass": 0, "time": -1, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "canonicalUnitId": "Hz",
+      "description": "周期性现象单位时间内的振动次数"
+    },
+    {
+      "kindId": "wavelength",
+      "zhName": "波长",
+      "defaultSymbol": "λ",
+      "dimension": { "length": 1, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "canonicalUnitId": "m",
+      "description": "波在一个振动周期内传播的距离"
+    },
+    {
+      "kindId": "speed",
+      "zhName": "速度",
+      "defaultSymbol": "v",
+      "dimension": { "length": 1, "mass": 0, "time": -1, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "canonicalUnitId": "m/s",
+      "description": "波或物体传播的速率/相速度"
+    },
+    {
+      "kindId": "refractive_index",
+      "zhName": "折射率",
+      "defaultSymbol": "n",
+      "dimension": { "length": 0, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "canonicalUnitId": "1",
+      "description": "真空中光速与介质中相速度之比"
+    },
+    {
+      "kindId": "power",
+      "zhName": "功率",
+      "defaultSymbol": "P",
+      "dimension": { "length": 2, "mass": 1, "time": -3, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "canonicalUnitId": "W",
+      "description": "单位时间内做的功"
+    },
+    {
+      "kindId": "angle",
+      "zhName": "平面角",
+      "defaultSymbol": "θ",
+      "dimension": { "length": 0, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "angle",
+      "canonicalUnitId": "rad",
+      "description": "角度量，独立于普通无量纲数"
+    },
+    {
+      "kindId": "focal_length",
+      "zhName": "焦距",
+      "defaultSymbol": "f'",
+      "dimension": { "length": 1, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "canonicalUnitId": "m",
+      "description": "透镜焦点到主平面的距离"
+    },
+    {
+      "kindId": "force",
+      "zhName": "力",
+      "defaultSymbol": "F",
+      "dimension": { "length": 1, "mass": 1, "time": -2, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "canonicalUnitId": "N",
+      "description": "物体间的相互作用"
+    }
+  ],
+  "aliases": [
+    { "aliasId": "al-freq-1", "kindId": "frequency", "term": "频率", "exactMatch": true },
+    { "aliasId": "al-freq-2", "kindId": "frequency", "term": "每秒振动多少次", "exactMatch": false },
+    { "aliasId": "al-freq-3", "kindId": "frequency", "term": "f", "contextTag": "光学", "exactMatch": true },
+    { "aliasId": "al-wl-1", "kindId": "wavelength", "term": "波长", "exactMatch": true },
+    { "aliasId": "al-wl-2", "kindId": "wavelength", "term": "真空波长", "contextTag": "光学", "exactMatch": true },
+    { "aliasId": "al-wl-3", "kindId": "wavelength", "term": "介质波长", "contextTag": "光学", "exactMatch": true },
+    { "aliasId": "al-wl-4", "kindId": "wavelength", "term": "λ", "exactMatch": true },
+    { "aliasId": "al-spd-1", "kindId": "speed", "term": "相速度", "contextTag": "光学", "exactMatch": true },
+    { "aliasId": "al-ri-1", "kindId": "refractive_index", "term": "折射率", "contextTag": "光学", "exactMatch": true },
+    { "aliasId": "al-ri-2", "kindId": "refractive_index", "term": "相位折射率", "contextTag": "光学", "exactMatch": true },
+    { "aliasId": "al-fl-1", "kindId": "focal_length", "term": "焦距", "exactMatch": true },
+    { "aliasId": "al-frc-1", "kindId": "force", "term": "力", "exactMatch": true }
+  ],
+  "units": [
+    {
+      "unitId": "m",
+      "symbol": "m",
+      "zhAliases": ["米"],
+      "dimension": { "length": 1, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "m"
+    },
+    {
+      "unitId": "nm",
+      "symbol": "nm",
+      "zhAliases": ["纳米"],
+      "dimension": { "length": 1, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1e-9,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "m"
+    },
+    {
+      "unitId": "um",
+      "symbol": "μm",
+      "zhAliases": ["微米", "um"],
+      "dimension": { "length": 1, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1e-6,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "m"
+    },
+    {
+      "unitId": "cm",
+      "symbol": "cm",
+      "zhAliases": ["厘米"],
+      "dimension": { "length": 1, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1e-2,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "m"
+    },
+    {
+      "unitId": "km",
+      "symbol": "km",
+      "zhAliases": ["千米", "公里"],
+      "dimension": { "length": 1, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1000,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "m"
+    },
+    {
+      "unitId": "s",
+      "symbol": "s",
+      "zhAliases": ["秒"],
+      "dimension": { "length": 0, "mass": 0, "time": 1, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "s"
+    },
+    {
+      "unitId": "Hz",
+      "symbol": "Hz",
+      "zhAliases": ["赫兹"],
+      "dimension": { "length": 0, "mass": 0, "time": -1, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "Hz"
+    },
+    {
+      "unitId": "THz",
+      "symbol": "THz",
+      "zhAliases": ["太赫兹"],
+      "dimension": { "length": 0, "mass": 0, "time": -1, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1e12,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "Hz"
+    },
+    {
+      "unitId": "m/s",
+      "symbol": "m/s",
+      "zhAliases": ["米/秒", "米每秒"],
+      "dimension": { "length": 1, "mass": 0, "time": -1, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "m/s"
+    },
+    {
+      "unitId": "km/h",
+      "symbol": "km/h",
+      "zhAliases": ["千米/时", "公里/小时"],
+      "dimension": { "length": 1, "mass": 0, "time": -1, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 0.2777777777777778,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "m/s"
+    },
+    {
+      "unitId": "W",
+      "symbol": "W",
+      "zhAliases": ["瓦", "瓦特"],
+      "dimension": { "length": 2, "mass": 1, "time": -3, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "W"
+    },
+    {
+      "unitId": "mW",
+      "symbol": "mW",
+      "zhAliases": ["毫瓦"],
+      "dimension": { "length": 2, "mass": 1, "time": -3, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1e-3,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "W"
+    },
+    {
+      "unitId": "MW",
+      "symbol": "MW",
+      "zhAliases": ["兆瓦"],
+      "dimension": { "length": 2, "mass": 1, "time": -3, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1e6,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "W"
+    },
+    {
+      "unitId": "rad",
+      "symbol": "rad",
+      "zhAliases": ["弧度"],
+      "dimension": { "length": 0, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "angle",
+      "scaleToCanonical": 1,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "rad"
+    },
+    {
+      "unitId": "deg",
+      "symbol": "°",
+      "zhAliases": ["度", "deg"],
+      "dimension": { "length": 0, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "angle",
+      "scaleToCanonical": 0.017453292519943295,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "rad"
+    },
+    {
+      "unitId": "1",
+      "symbol": "1",
+      "zhAliases": ["无量纲"],
+      "dimension": { "length": 0, "mass": 0, "time": 0, "current": 0, "temperature": 0, "amount": 0, "luminousIntensity": 0 },
+      "semanticCategory": "plain",
+      "scaleToCanonical": 1,
+      "offsetToCanonical": 0,
+      "canonicalUnitId": "1"
+    }
+  ],
+  "constants": [
+    {
+      "constantId": "const-c",
+      "symbol": "c",
+      "zhName": "真空中光速",
+      "value": 299792458,
+      "unitId": "m/s",
+      "kindId": "speed",
+      "source": "BIPM SI 定义精确值 (2019)",
+      "version": "2019-SI"
+    }
+  ],
+  "formulas": [
+    {
+      "formulaId": "formula-optics-freq-vacuum",
+      "publishedRevisionId": "rev-optics-freq-vacuum-1",
+      "latestDraftRevisionId": null,
+      "status": "published",
+      "createdAt": "2026-11-26T20:00:00+08:00",
+      "updatedAt": "2026-11-26T20:00:00+08:00"
+    },
+    {
+      "formulaId": "formula-optics-freq-medium",
+      "publishedRevisionId": "rev-optics-freq-medium-1",
+      "latestDraftRevisionId": null,
+      "status": "published",
+      "createdAt": "2026-11-26T20:00:00+08:00",
+      "updatedAt": "2026-11-26T20:00:00+08:00"
+    }
+  ],
+  "revisions": [
+    {
+      "revisionId": "rev-optics-freq-vacuum-1",
+      "formulaId": "formula-optics-freq-vacuum",
+      "versionNumber": 1,
+      "status": "published",
+      "title": "由真空波长求频率",
+      "subject": "基础光学",
+      "displayTex": "f = \\frac{c}{\\lambda_0}",
+      "displayText": "f = c / λ₀",
+      "readOnlyReference": false,
+      "keywords": ["光学", "单色光", "真空波长", "频率", "λ", "f", "光速"],
+      "notes": "查明波长是在真空中定义还是在介质中测得。常量 c 取自本地公式库 BIPM SI 定义值。",
+      "source": "自编教学条目（参考 BIPM 光速定义）",
+      "slots": [
+        {
+          "slotId": "slot-f",
+          "revisionId": "rev-optics-freq-vacuum-1",
+          "localVarId": "f",
+          "displaySymbol": "f",
+          "kindId": "frequency",
+          "definition": "单色光频率",
+          "canonicalUnitId": "Hz",
+          "domain": { "min": 0, "minInclusive": false }
+        },
+        {
+          "slotId": "slot-lambda0",
+          "revisionId": "rev-optics-freq-vacuum-1",
+          "localVarId": "w",
+          "displaySymbol": "λ₀",
+          "kindId": "wavelength",
+          "definition": "光在真空中的波长",
+          "referenceMedium": "vacuum",
+          "canonicalUnitId": "m",
+          "domain": { "min": 0, "minInclusive": false, "nonzero": true }
+        }
+      ],
+      "solveForms": [
+        {
+          "solveFormId": "sf-vac-to-freq",
+          "revisionId": "rev-optics-freq-vacuum-1",
+          "title": "由真空波长求频率",
+          "targetSlotId": "slot-f",
+          "inputSlotIds": ["slot-lambda0"],
+          "constantIds": ["const-c"],
+          "rhs": "c / w",
+          "guards": ["w > 0", "referenceMedium == vacuum"],
+          "stepTemplates": [
+            "① 选择 f = c / λ₀。",
+            "② 将 λ₀ 换算为国际单位制米（m）。",
+            "③ 用 c = 299792458 m/s 除以 λ₀。",
+            "④ 得频率 f（单位 Hz）。"
+          ],
+          "reviewed": true
+        }
+      ],
+      "conditions": [
+        {
+          "conditionId": "cond-vac-medium",
+          "revisionId": "rev-optics-freq-vacuum-1",
+          "targetSlotId": "slot-lambda0",
+          "predicate": { "type": "slot_medium_equals", "targetSlotId": "slot-lambda0", "expectedMedium": "vacuum" },
+          "required": true,
+          "promptText": "这是该光的真空波长，还是在某种介质中测得的波长？",
+          "conflictText": "已知波长为介质中测得的波长，不能直接套用真空波长公式 f = c / λ₀。"
+        },
+        {
+          "conditionId": "cond-vac-positive",
+          "revisionId": "rev-optics-freq-vacuum-1",
+          "targetSlotId": "slot-lambda0",
+          "predicate": { "type": "slot_gt", "targetSlotId": "slot-lambda0", "threshold": 0 },
+          "required": true,
+          "promptText": "真空波长 λ₀ 必须大于 0。",
+          "conflictText": "波长 λ₀ ≤ 0，超出物理定义域。"
+        }
+      ],
+      "examples": [
+        {
+          "exampleId": "ex-vac-500nm",
+          "revisionId": "rev-optics-freq-vacuum-1",
+          "solveFormId": "sf-vac-to-freq",
+          "kind": "complete",
+          "promptText": "某单色光的真空波长为 500.0 nm，求频率。",
+          "knownInputs": {
+            "slot-lambda0": { "value": 500.0, "unitId": "nm" }
+          },
+          "targetKindId": "frequency",
+          "expectedValue": 599584916000000,
+          "expectedUnitId": "Hz",
+          "tolerance": 1e9,
+          "expectedStatus": "computable",
+          "notes": "500.0 nm 对应约 5.996 × 10^14 Hz"
+        }
+      ]
+    },
+    {
+      "revisionId": "rev-optics-freq-medium-1",
+      "formulaId": "formula-optics-freq-medium",
+      "versionNumber": 1,
+      "status": "published",
+      "title": "由介质波长求频率",
+      "subject": "基础光学",
+      "displayTex": "f = \\frac{v_p}{\\lambda} = \\frac{c}{n\\lambda}",
+      "displayText": "f = v_p / λ = c / (n·λ)",
+      "readOnlyReference": false,
+      "keywords": ["光学", "介质波长", "玻璃", "相速度", "折射率", "频率", "λ", "v_p", "n"],
+      "notes": "光进入均匀介质后频率不变，波长缩短为真空波长的 1/n，需已知介质相速度 v_p 或相位折射率 n。",
+      "source": "自编教学条目（参考大学物理波动光学）",
+      "slots": [
+        {
+          "slotId": "slot-med-f",
+          "revisionId": "rev-optics-freq-medium-1",
+          "localVarId": "f",
+          "displaySymbol": "f",
+          "kindId": "frequency",
+          "definition": "单色光频率",
+          "canonicalUnitId": "Hz",
+          "domain": { "min": 0, "minInclusive": false }
+        },
+        {
+          "slotId": "slot-med-lambda",
+          "revisionId": "rev-optics-freq-medium-1",
+          "localVarId": "w",
+          "displaySymbol": "λ",
+          "kindId": "wavelength",
+          "definition": "光在介质中测得的波长",
+          "referenceMedium": "medium",
+          "canonicalUnitId": "m",
+          "domain": { "min": 0, "minInclusive": false, "nonzero": true }
+        },
+        {
+          "slotId": "slot-med-vp",
+          "revisionId": "rev-optics-freq-medium-1",
+          "localVarId": "vp",
+          "displaySymbol": "v_p",
+          "kindId": "speed",
+          "definition": "该光在介质中的相速度",
+          "referenceMedium": "medium",
+          "canonicalUnitId": "m/s",
+          "domain": { "min": 0, "minInclusive": false }
+        },
+        {
+          "slotId": "slot-med-n",
+          "revisionId": "rev-optics-freq-medium-1",
+          "localVarId": "n",
+          "displaySymbol": "n",
+          "kindId": "refractive_index",
+          "definition": "该频率下的相位折射率",
+          "referenceMedium": "medium",
+          "canonicalUnitId": "1",
+          "domain": { "min": 0, "minInclusive": false, "nonzero": true }
+        }
+      ],
+      "solveForms": [
+        {
+          "solveFormId": "sf-med-vp",
+          "revisionId": "rev-optics-freq-medium-1",
+          "title": "补充相速度 v_p，用 f = v_p / λ",
+          "targetSlotId": "slot-med-f",
+          "inputSlotIds": ["slot-med-lambda", "slot-med-vp"],
+          "constantIds": [],
+          "rhs": "vp / w",
+          "guards": ["w > 0", "vp > 0"],
+          "stepTemplates": [
+            "① 选择 f = v_p / λ。",
+            "② 将介质波长 λ 换算为米（m），相速度 v_p 换算为 m/s。",
+            "③ 计算 v_p / λ 得频率 f（单位 Hz）。"
+          ],
+          "reviewed": true
+        },
+        {
+          "solveFormId": "sf-med-n",
+          "revisionId": "rev-optics-freq-medium-1",
+          "title": "补充相位折射率 n，用 f = c / (nλ)",
+          "targetSlotId": "slot-med-f",
+          "inputSlotIds": ["slot-med-lambda", "slot-med-n"],
+          "constantIds": ["const-c"],
+          "rhs": "c / (n * w)",
+          "guards": ["w > 0", "n > 0"],
+          "stepTemplates": [
+            "① 选择 f = c / (n·λ)。",
+            "② 将介质波长 λ 换算为米（m）。",
+            "③ 代入 c = 299792458 m/s 与折射率 n 计算 c / (n·λ)。"
+          ],
+          "reviewed": true
+        }
+      ],
+      "conditions": [
+        {
+          "conditionId": "cond-med-medium",
+          "revisionId": "rev-optics-freq-medium-1",
+          "targetSlotId": "slot-med-lambda",
+          "predicate": { "type": "slot_medium_equals", "targetSlotId": "slot-med-lambda", "expectedMedium": "medium" },
+          "required": true,
+          "promptText": "确认该波长是在介质（如玻璃、水）中测得的波长。",
+          "conflictText": "该波长为真空波长，请使用真空波长公式。"
+        }
+      ],
+      "examples": [
+        {
+          "exampleId": "ex-med-missing",
+          "revisionId": "rev-optics-freq-medium-1",
+          "solveFormId": null,
+          "kind": "missing_quantity",
+          "promptText": "测得光在玻璃中的波长为 500.0 nm，求频率。",
+          "knownInputs": {
+            "slot-med-lambda": { "value": 500.0, "unitId": "nm" }
+          },
+          "targetKindId": "frequency",
+          "expectedStatus": "missing_quantity",
+          "notes": "应并列提示补充相速度 v_p 或相位折射率 n"
+        }
+      ]
+    }
+  ]
+}

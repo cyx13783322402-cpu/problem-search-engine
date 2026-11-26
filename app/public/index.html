@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>开卷考试公式辅助工具 · 离线工作台</title>
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge-offline">100% 本地离线</span>
+      <h1>开卷考试公式辅助工具（激光器件及测试技术 + 基础三科）</h1>
+    </div>
+    <div id="health-bar" class="health-bar">正在初始化 SQLite FTS5 与本地 KaTeX...</div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button type="button" class="tab-btn active" data-tab="exam">① 考中检索与作答</button>
+    <button type="button" class="tab-btn" data-tab="lidt">② 1-on-1 损伤阈值拟合器</button>
+    <button type="button" class="tab-btn" data-tab="library">③ 公式库管理与 JSON 导入导出</button>
+  </nav>
+
+  <!-- 视图 1：考中检索与作答 -->
+  <section id="tab-exam" class="tab-pane active">
+    <div class="workspace">
+      <aside class="panel left-panel">
+        <h2>输入题干或关键词</h2>
+        <textarea id="exam-input" rows="4" placeholder="粘贴或输入考试原题、物理量名称、符号（如 λ、M2、OD、焦距）...">输出功率为 P = 50 mW、波长 λ = 0.63 μm，束腰直径 d₀ = 1 mm，发散角 θ = 1.5 mrad（半角），计算光束质量 M² 因子。</textarea>
+        <div class="action-row">
+          <button id="exam-run-btn" type="button" class="primary-btn">检索并求解</button>
+          <button id="exam-clear-btn" type="button">浏览全库</button>
+        </div>
+
+        <hr class="divider">
+        <h2>真题与典型测试场景</h2>
+        <div class="preset-list">
+          <button type="button" class="preset-btn" data-prompt="某 532 nm 半导体泵浦固体激光器，测得束腰直径 d₀ = 0.6 mm，远场全角发散角 Θ = 2.4 mrad（全角），输出功率 P = 1.2 W，求光束质量因子 M² 和亮度 B。">
+            难题1 · 全角发散角求 M² 与亮度 B
+          </button>
+          <button type="button" class="preset-btn" data-prompt="采用 F-P 谐振腔测量反射率，自由光谱区 FSR = 1.5 GHz，半峰全宽 FWHM = 3 MHz，求精细度 F 和单片反射率 R。">
+            难题2 · F-P 腔 FSR/FWHM 求精细度与 R
+          </button>
+          <button type="button" class="preset-btn" data-prompt="选择6 · He-Ne激光器，波长 632.8 nm，光腔输出孔径 3.5 mm，求衍射极限发散角。">
+            选择6 · He-Ne 632.8 nm 衍射极限
+          </button>
+          <button type="button" class="preset-btn" data-prompt="355 nm 连续工作紫外激光器，光束直径 3 mm，平均功率 3 W，选择合适 OD 值的护目镜。">
+            简答3 · 355 nm 连续激光护目镜 OD
+          </button>
+          <button type="button" class="preset-btn" data-prompt="输出功率为 P = 50 mW、波长 λ = 0.63 μm，束腰直径 d₀ = 1 mm，发散角 θ = 1.5 mrad（半角），计算光束质量 M² 因子和亮度 B。">
+            计算1 · 光束质量 M² 与亮度 B
+          </button>
+          <button type="button" class="preset-btn" data-prompt="某单色光的真空波长为 500.0 nm，求频率。">
+            光学① · 真空波长 500.0 nm 求频率
+          </button>
+          <button type="button" class="preset-btn" data-prompt="测得光在玻璃中的波长为 500.0 nm，求频率。">
+            光学② · 介质波长缺量提示
+          </button>
+          <button type="button" class="preset-btn" data-prompt="测得光的波长为 500.0 nm，求频率。">
+            光学③ · 未指明介质（缺条件确认）
+          </button>
+          <button type="button" class="preset-btn" data-prompt="测量透射比有几种几何条件？">
+            简答1 · 透射比九种几何条件（查阅）
+          </button>
+          <button type="button" class="preset-btn" data-prompt="简述拉曼散射原理。">
+            简答2 · 拉曼散射原理（查阅）
+          </button>
+        </div>
+
+        <hr class="divider">
+        <h2>题干解析证据与临时更正</h2>
+        <div id="facts-box" class="facts-box"></div>
+        <div class="override-box">
+          <label>
+            <span>临时更正参考介质</span>
+            <select id="override-medium">
+              <option value="">跟随题干识别</option>
+              <option value="vacuum">强制设为真空 (vacuum)</option>
+              <option value="medium">强制设为介质 (medium)</option>
+            </select>
+          </label>
+        </div>
+      </aside>
+
+      <section class="panel right-panel">
+        <div id="exam-banner" class="hidden"></div>
+        <div id="exam-candidates" class="candidates-list"></div>
+        <details id="excluded-section" class="card hidden">
+          <summary>已排除的冲突候选（点击展开原因）</summary>
+          <div id="excluded-list"></div>
+        </details>
+      </section>
+    </div>
+  </section>
+
+  <!-- 视图 2：1-on-1 激光损伤阈值拟合器 -->
+  <section id="tab-lidt" class="tab-pane">
+    <div class="workspace">
+      <aside class="panel left-panel">
+        <h2>1-on-1 测试数据输入 (H_i, p_i%)</h2>
+        <p class="muted-text">每行一组：能量密度与损伤概率，用逗号或空格分隔。</p>
+        <textarea id="lidt-input" rows="10">28.601, 0
+31.836, 10
+35.455, 20
+37.308, 20
+39.388, 30
+45.769, 50
+46.556, 70
+50.035, 100</textarea>
+        <label class="checkbox-row">
+          <input id="lidt-exclude-sat" type="checkbox">
+          <span>剔除 0% 与 100% 饱和端点后再拟合</span>
+        </label>
+        <button id="lidt-fit-btn" type="button" class="primary-btn">计算最小二乘拟合与阈值</button>
+      </aside>
+      <section class="panel right-panel">
+        <div class="card">
+          <h2>线性回归结果与逐步推导</h2>
+          <div id="lidt-result"></div>
+        </div>
+        <div class="card">
+          <h2>损伤概率线性外推图（离线本地绘制）</h2>
+          <canvas id="lidt-canvas" width="680" height="320"></canvas>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- 视图 3：公式库管理与 JSON 导入导出 -->
+  <section id="tab-library" class="tab-pane">
+    <div class="workspace">
+      <aside class="panel left-panel">
+        <h2>新增 / 存草稿（本地 SQLite）</h2>
+        <form id="draft-form" class="draft-form">
+          <label><span>公式 ID</span><input id="draft-id" type="text" value="formula-custom-demo" required></label>
+          <label><span>标题</span><input id="draft-title" type="text" value="自定义示例公式" required></label>
+          <label><span>学科</span><input id="draft-subject" type="text" value="基础光学" required></label>
+          <label><span>TeX 展示式</span><input id="draft-tex" type="text" value="y = a + b" required></label>
+          <label><span>纯文本公式</span><input id="draft-text" type="text" value="y = a + b" required></label>
+          <label><span>关键词（逗号分隔）</span><input id="draft-keywords" type="text" value="示例,自定义"></label>
+          <label><span>说明与注意事项</span><textarea id="draft-notes" rows="2">支持先保存草稿再发布，未发布前不影响考试视图。</textarea></label>
+          <div class="action-row">
+            <button type="submit" class="primary-btn">保存草稿</button>
+            <button id="lib-refresh-btn" type="button">刷新列表</button>
+          </div>
+        </form>
+
+        <hr class="divider">
+        <h2>本地 JSON 公式包导入导出</h2>
+        <div class="action-row">
+          <a href="/api/library/export" download="formula_pack_v1.json" class="btn-link">导出公式包 JSON</a>
+          <label class="file-btn">
+            <span>导入校验并合并</span>
+            <input id="import-file-input" type="file" accept=".json" class="hidden">
+          </label>
+        </div>
+        <div id="import-report" class="muted-text"></div>
+      </aside>
+      <section class="panel right-panel">
+        <div class="card">
+          <h2>本地公式库条目（共 <span id="lib-count">0</span> 条）</h2>
+          <div id="lib-list" class="lib-list"></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <script src="/vendor/katex/katex.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

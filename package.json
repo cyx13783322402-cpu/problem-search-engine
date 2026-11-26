@@ -1,0 +1,22 @@
+{
+  "name": "open-book-formula-assistant",
+  "version": "0.1.0-m0",
+  "private": true,
+  "description": "可本地运行的开卷考试公式辅助工具（M0 离线核心与 Windows 小样）",
+  "type": "module",
+  "scripts": {
+    "sync:vendor": "node scripts/sync-vendor.ts",
+    "build:pack": "node scripts/build-course-pack.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test qa/tests/m0.test.ts qa/tests/m1_storage.test.ts qa/tests/m2_m3_engine.test.ts qa/tests/exam_2025_2026.test.ts",
+    "demo:server": "node app/src/server.ts",
+    "m0:verify": "npm run typecheck && node --test qa/tests/m0.test.ts"
+  },
+  "dependencies": {
+    "katex": "^0.19.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

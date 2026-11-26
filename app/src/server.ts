@@ -1,0 +1,401 @@
+/**
+ * Windows 本地离线 HTTP 服务（仅绑定 127.0.0.1，零外部网络请求）。
+ * 整合：M1 SQLite 持久化与导入导出 + M2 解析与双索引检索 + M3 通用求解与 1-on-1 拟合器。
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { dirname, extname, normalize, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { FormulaPack, FormulaRevision } from '../../contracts/src/models.ts';
+import type { ImportDecision, UserOverrides } from '../../contracts/src/interfaces.ts';
+import { loadLaserCourseSeedPack } from '../../contracts/src/fixtures/optics_samples.ts';
+import { FormulaStorage } from '../../storage/src/formula_store.ts';
+import { RuleBasedFormulaParser } from '../../retrieval/src/parser.ts';
+import { DualIndexCandidateSearcher } from '../../retrieval/src/searcher.ts';
+import {
+  GeneralFormulaSolver,
+  validateFormulaRevision,
+} from '../../solver/src/general_solver.ts';
+import { fitLidtLinearLeastSquares, type LidtDataPoint } from '../../solver/src/lidt_fitter.ts';
+import { solveOpticsFrequency, type OpticsSolveInput } from '../../solver/src/optics_demo_solver.ts';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = resolve(__dirname, '..', 'public');
+const DEFAULT_DB_PATH = resolve(__dirname, '..', '..', 'runtime_data', 'formulas.sqlite');
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+};
+
+export interface AppServerOptions {
+  dbPath?: string;
+  host?: string;
+  port?: number;
+  seedPack?: FormulaPack;
+}
+
+export interface RunningAppServer {
+  server: Server;
+  store: FormulaStorage;
+  port: number;
+  host: string;
+  close: () => Promise<void>;
+}
+
+function sendJson(res: ServerResponse, statusCode: number, data: unknown): void {
+  const body = JSON.stringify(data);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readRequestBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolveBody, rejectBody) => {
+    let raw = '';
+    req.setEncoding('utf8');
+    req.on('data', (chunk: string) => {
+      raw += chunk;
+      if (raw.length > 2 * 1024 * 1024) {
+        rejectBody(new Error('请求体过大（超过 2MB）'));
+      }
+    });
+    req.on('end', () => resolveBody(raw));
+    req.on('error', rejectBody);
+  });
+}
+
+function serveStaticFile(reqPath: string, res: ServerResponse): void {
+  const relative = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+  const safePath = normalize(relative).replace(/^(\.\.[/\\])+/, '');
+  const fullPath = resolve(PUBLIC_DIR, safePath);
+
+  if (!fullPath.startsWith(PUBLIC_DIR) || !existsSync(fullPath) || !statSync(fullPath).isFile()) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not Found');
+    return;
+  }
+
+  const ext = extname(fullPath).toLowerCase();
+  const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
+  const content = readFileSync(fullPath);
+  res.writeHead(200, {
+    'Content-Type': mime,
+    'Cache-Control':
+      ext === '.woff2' || ext === '.woff' || ext === '.ttf'
+        ? 'public, max-age=86400'
+        : 'no-store',
+  });
+  res.end(content);
+}
+
+/** 创建并启动本地离线服务实例 */
+export async function startAppServer(options: AppServerOptions = {}): Promise<RunningAppServer> {
+  const dbPath = options.dbPath ?? DEFAULT_DB_PATH;
+  const host = options.host ?? '127.0.0.1';
+  const requestedPort = options.port ?? 43120;
+
+  const seedPack = options.seedPack ?? loadLaserCourseSeedPack();
+  const store = new FormulaStorage(dbPath);
+  if (store.listAllFormulas().length === 0) {
+    store.validateAndImport(seedPack, [], false);
+  } else if (!options.seedPack) {
+    // 随新版程序启动时自动同步内置种子公式（不影响用户自定义新增的其他公式 ID）
+    store.validateAndImport(
+      seedPack,
+      seedPack.formulas.map((f) => ({ formulaId: f.formulaId, resolution: 'replace_existing' })),
+      false,
+    );
+  }
+
+  const getPackRuntime = () => {
+    const units = store.listUnits();
+    const quantityKinds = store.listQuantityKinds();
+    const aliases = store.listAliases();
+    const constants = store.listConstants();
+    const parser = new RuleBasedFormulaParser({ units, quantityKinds, aliases });
+    const searcher = new DualIndexCandidateSearcher(store, { aliases });
+    const solver = new GeneralFormulaSolver({ units, quantityKinds, constants });
+    return { units, quantityKinds, aliases, constants, parser, searcher, solver };
+  };
+
+  const server = createServer(async (req, res) => {
+    try {
+      const reqUrl = new URL(req.url ?? '/', `http://${host}:${requestedPort}`);
+      const pathname = reqUrl.pathname;
+
+      if (req.method === 'GET' && pathname === '/api/health') {
+        const published = store.listPublishedRevisions();
+        sendJson(res, 200, {
+          status: 'ok',
+          offlineMode: true,
+          bindHost: host,
+          sqliteVersion: store.getSqliteVersion(),
+          schemaVersion: store.getSchemaVersion(),
+          fts5Available: true,
+          dbPath: store.dbPath,
+          publishedCount: published.length,
+          packVersion: seedPack.packVersion,
+          constantsVersion: seedPack.constantsVersion,
+        });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/search') {
+        const q = reqUrl.searchParams.get('q') ?? '';
+        if (!q.trim()) {
+          const all = store.listPublishedRevisions().slice(0, 10).map((r) => ({
+            formulaId: r.formulaId,
+            revisionId: r.revisionId,
+            title: r.title,
+            subject: r.subject,
+            displayTex: r.displayTex,
+            displayText: r.displayText,
+            matchSource: 'published',
+            bm25Rank: null,
+          }));
+          sendJson(res, 200, { query: q, count: all.length, hits: all });
+          return;
+        }
+        const exact = store.searchExact(q);
+        const fts = store.searchFts(q, 10);
+        const merged = new Map<string, unknown>();
+        for (const h of exact) merged.set(h.formulaId, h);
+        for (const h of fts) {
+          if (!merged.has(h.formulaId)) merged.set(h.formulaId, h);
+        }
+        const hits = Array.from(merged.values()).slice(0, 5);
+        sendJson(res, 200, { query: q, count: hits.length, hits });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/solve/optics') {
+        const bodyText = await readRequestBody(req);
+        const payload = JSON.parse(bodyText || '{}') as Partial<OpticsSolveInput>;
+        const solveInput: OpticsSolveInput = {
+          wavelengthValue: Number(payload.wavelengthValue),
+          wavelengthUnit: typeof payload.wavelengthUnit === 'string' ? payload.wavelengthUnit : 'nm',
+          mediumState:
+            payload.mediumState === 'vacuum' ||
+            payload.mediumState === 'medium' ||
+            payload.mediumState === 'unknown'
+              ? payload.mediumState
+              : 'unknown',
+          phaseVelocityValue:
+            payload.phaseVelocityValue !== undefined && payload.phaseVelocityValue !== null
+              ? Number(payload.phaseVelocityValue)
+              : undefined,
+          phaseVelocityUnit:
+            typeof payload.phaseVelocityUnit === 'string' ? payload.phaseVelocityUnit : 'm/s',
+          refractiveIndexValue:
+            payload.refractiveIndexValue !== undefined && payload.refractiveIndexValue !== null
+              ? Number(payload.refractiveIndexValue)
+              : undefined,
+        };
+        sendJson(res, 200, solveOpticsFrequency(solveInput));
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/exam/query') {
+        const bodyText = await readRequestBody(req);
+        const payload = JSON.parse(bodyText || '{}') as {
+          text?: string;
+          overrides?: UserOverrides;
+          subject?: string;
+          limit?: number;
+        };
+        const text = typeof payload.text === 'string' ? payload.text : '';
+        const overrides = payload.overrides;
+        const limit = typeof payload.limit === 'number' ? payload.limit : 5;
+
+        const { parser, searcher, solver } = getPackRuntime();
+        const queryFacts = parser.parse(text, overrides);
+        const allCandidates = searcher.search(
+          queryFacts,
+          payload.subject ? { subject: payload.subject } : undefined,
+          20,
+        );
+
+        const activeCandidates = allCandidates
+          .filter((c) => c.passedEvidenceGate && !c.excludedByConflict)
+          .slice(0, limit);
+        const excludedCandidates = allCandidates.filter((c) => c.excludedByConflict);
+        const lowEvidenceCandidates = allCandidates
+          .filter((c) => !c.passedEvidenceGate && !c.excludedByConflict)
+          .slice(0, limit);
+
+        const hasReliableMatch = activeCandidates.length > 0 || text.trim().length === 0;
+        const displayCandidates = hasReliableMatch ? activeCandidates : lowEvidenceCandidates;
+
+        const results = displayCandidates.map((cand) => {
+          const rev = store.getRevision(cand.revisionId)!;
+          return {
+            candidate: cand,
+            solveResult: solver.solve(cand, rev, queryFacts, overrides),
+            revision: rev,
+          };
+        });
+
+        sendJson(res, 200, {
+          hasReliableMatch,
+          queryFacts,
+          results,
+          excludedCandidates,
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/lidt/fit') {
+        const bodyText = await readRequestBody(req);
+        const payload = JSON.parse(bodyText || '{}') as {
+          points?: LidtDataPoint[];
+          excludeSaturated?: boolean;
+        };
+        const out = fitLidtLinearLeastSquares(payload.points ?? [], {
+          excludeSaturated: Boolean(payload.excludeSaturated),
+        });
+        sendJson(res, 200, out);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/library/formulas') {
+        sendJson(res, 200, {
+          formulas: store.listFormulaSummaries(),
+          quantityKinds: store.listQuantityKinds(),
+          units: store.listUnits(),
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/library/draft') {
+        const bodyText = await readRequestBody(req);
+        const rev = JSON.parse(bodyText) as FormulaRevision;
+        const saved = store.saveDraft(rev);
+        sendJson(res, 200, { formula: saved });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/library/validate') {
+        const bodyText = await readRequestBody(req);
+        const rev = JSON.parse(bodyText) as FormulaRevision;
+        const report = validateFormulaRevision(rev, {
+          units: store.listUnits(),
+          quantityKinds: store.listQuantityKinds(),
+          constants: store.listConstants(),
+        });
+        sendJson(res, 200, report);
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/library/publish') {
+        const bodyText = await readRequestBody(req);
+        const { formulaId, revisionId } = JSON.parse(bodyText) as {
+          formulaId: string;
+          revisionId: string;
+        };
+        const updated = store.publishRevision(formulaId, revisionId);
+        sendJson(res, 200, { formula: updated });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/library/archive') {
+        const bodyText = await readRequestBody(req);
+        const { formulaId } = JSON.parse(bodyText) as { formulaId: string };
+        const updated = store.archiveFormula(formulaId);
+        sendJson(res, 200, { formula: updated });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/library/restore') {
+        const bodyText = await readRequestBody(req);
+        const { formulaId } = JSON.parse(bodyText) as { formulaId: string };
+        const updated = store.restoreFormula(formulaId);
+        sendJson(res, 200, { formula: updated });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/library/export') {
+        const pack = store.exportFormulaPack();
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="formula_pack_v1.json"',
+          'Cache-Control': 'no-store',
+        });
+        res.end(JSON.stringify(pack, null, 2));
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/library/import') {
+        const bodyText = await readRequestBody(req);
+        const { pack, decisions, dryRun } = JSON.parse(bodyText) as {
+          pack: FormulaPack;
+          decisions?: ImportDecision[];
+          dryRun?: boolean;
+        };
+        const report = store.validateAndImport(pack, decisions ?? [], Boolean(dryRun));
+        sendJson(res, 200, report);
+        return;
+      }
+
+      if (req.method === 'GET') {
+        serveStaticFile(pathname, res);
+        return;
+      }
+
+      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Method Not Allowed');
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  await new Promise<void>((resolveListen, rejectListen) => {
+    server.once('error', rejectListen);
+    server.listen(requestedPort, host, () => {
+      server.removeListener('error', rejectListen);
+      resolveListen();
+    });
+  });
+
+  const addr = server.address();
+  const actualPort = typeof addr === 'object' && addr ? addr.port : requestedPort;
+
+  return {
+    server,
+    store,
+    port: actualPort,
+    host,
+    close: async () => {
+      await new Promise<void>((resolveClose) => {
+        server.close(() => resolveClose());
+      });
+      store.close();
+    },
+  };
+}
+
+const isDirectEntry =
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isDirectEntry) {
+  const port = Number(process.env.PORT ?? 43120);
+  startAppServer({ port })
+    .then((running) => {
+      console.log(`开卷考试公式辅助工具离线服务已启动: http://${running.host}:${running.port}`);
+      console.log(`本地 SQLite 数据库: ${running.store.dbPath}`);
+    })
+    .catch((err) => {
+      console.error('启动本地服务失败:', err);
+      process.exit(1);
+    });
+}
