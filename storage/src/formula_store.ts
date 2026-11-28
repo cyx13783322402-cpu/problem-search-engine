@@ -77,6 +77,8 @@ function stableRevisionFingerprint(rev: FormulaRevision | undefined): string {
     displayTex: rev.displayTex,
     displayText: rev.displayText,
     readOnlyReference: rev.readOnlyReference,
+    examFocusWeight: rev.examFocusWeight ?? 0,
+    examFocusTag: rev.examFocusTag ?? '',
     keywords: rev.keywords,
     notes: rev.notes,
     source: rev.source,

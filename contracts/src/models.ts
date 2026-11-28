@@ -203,6 +203,10 @@ export interface FormulaRevision {
   /** 当 TeX 超出支持语法或纯文本回退时展示的纯文本公式 */
   displayText: string;
   readOnlyReference: boolean;
+  /** 考前串讲/板书重点加权（0~12），检索时在已有正向证据门控下提升排序优先级 */
+  examFocusWeight?: number;
+  /** 考前重点分类标签（如“板书重点11·功率计选型与响应时间”） */
+  examFocusTag?: string;
   keywords: string[];
   notes: string;
   source: string;

@@ -491,6 +491,63 @@ async function runLidtFit() {
   drawLidtPlot(data);
 }
 
+async function runScratchEvaluate() {
+  const shape = document.getElementById('scratch-shape').value;
+  const widthMm = Number(document.getElementById('scratch-width').value);
+  const heightMm = Number(document.getElementById('scratch-height').value);
+  const specPitsGrade = Number(document.getElementById('scratch-spec-s').value);
+  const specScratchGrade = Number(document.getElementById('scratch-spec-b').value);
+
+  const pits = [];
+  for (const line of document.getElementById('scratch-pits').value.split(/\r?\n/)) {
+    const parts = line.trim().split(/[\s,;，；]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      pits.push({ count: Number(parts[0]), diameterMm: Number(parts[1]) });
+    }
+  }
+  const scratches = [];
+  for (const line of document.getElementById('scratch-lines').value.split(/\r?\n/)) {
+    const parts = line.trim().split(/[\s,;，；]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      scratches.push({
+        count: Number(parts[0]),
+        lengthMm: Number(parts[1]),
+        grade: parts.length >= 3 ? Number(parts[2]) : undefined,
+      });
+    }
+  }
+
+  const res = await fetch('/api/scratch/evaluate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      shape,
+      widthMm,
+      heightMm,
+      specPitsGrade,
+      specScratchGrade,
+      pits,
+      scratches,
+    }),
+  });
+  const data = await res.json();
+  const out = document.getElementById('scratch-result');
+  out.innerHTML = '';
+  if (!data.ok) {
+    out.innerHTML = `<div class="err-box">${data.message}</div>`;
+    return;
+  }
+  const ans = document.createElement('div');
+  ans.className = data.passed ? 'answer-box' : 'err-box';
+  ans.textContent = `判定：${data.verdict}｜等效直径 D = ${data.equivalentDiameterMm} mm｜划痕累计 ${data.measuredTotalScratchLengthMm} mm (D/4 上限 ${data.allowedMaxScratchLengthMm} mm)`;
+  out.appendChild(ans);
+  for (const step of data.steps) {
+    const p = document.createElement('div');
+    p.textContent = step;
+    out.appendChild(p);
+  }
+}
+
 // ---------- 公式库管理 ----------
 
 async function refreshLibrary() {
@@ -601,6 +658,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('lidt-fit-btn').addEventListener('click', runLidtFit);
+  document.getElementById('scratch-eval-btn').addEventListener('click', runScratchEvaluate);
 
   document.getElementById('draft-form').addEventListener('submit', async (e) => {
     e.preventDefault();

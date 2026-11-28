@@ -7,8 +7,9 @@
   "scripts": {
     "sync:vendor": "node scripts/sync-vendor.ts",
     "build:pack": "node scripts/build-course-pack.ts",
+    "pack:release": "node scripts/package-release.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test qa/tests/m0.test.ts qa/tests/m1_storage.test.ts qa/tests/m2_m3_engine.test.ts qa/tests/exam_2025_2026.test.ts qa/tests/multi_step_chain.test.ts",
+    "test": "node --test qa/tests/m0.test.ts qa/tests/m1_storage.test.ts qa/tests/m2_m3_engine.test.ts qa/tests/exam_2025_2026.test.ts qa/tests/multi_step_chain.test.ts qa/tests/advanced_5_problems.test.ts qa/tests/generalization_suite.test.ts qa/tests/p1_p6_enhancements.test.ts qa/tests/full_db_formula_coverage.test.ts qa/tests/calc_iteration_benchmark.test.ts qa/tests/calc_scale_v2_benchmark.test.ts qa/tests/board_focus_benchmark.test.ts",
     "demo:server": "node app/src/server.ts",
     "m0:verify": "npm run typecheck && node --test qa/tests/m0.test.ts"
   },

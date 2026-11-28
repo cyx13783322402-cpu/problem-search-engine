@@ -30,6 +30,7 @@ export interface QueryFact {
   span: TextSpan | null;
   kindCandidates: string[];
   roleHint?: string;
+  symbolHint?: string;
   objectLabel?: string;
   referenceMedium?: 'vacuum' | 'medium' | string;
   numericValue?: number;
@@ -52,12 +53,20 @@ export interface UserOverrides {
   extraKnownValues?: Record<string, { value: number; unitId: string }>;
 }
 
+export interface DataSeriesFact {
+  label?: string;
+  unit?: string;
+  values: number[];
+  rawText: string;
+}
+
 /** 题干解析输出 */
 export interface QueryFacts {
   originalText: string;
   normalizedText: string;
   targetKindIds: string[];
   facts: QueryFact[];
+  dataSeries?: DataSeriesFact[];
   conceptTerms: string[];
   contextTags: string[];
   negations: Array<{ term: string; span: TextSpan }>;
@@ -196,6 +205,20 @@ export interface NumericAnswer {
   unitSymbol: string;
 }
 
+/** 结果置信度与风险提示 */
+export interface ConfidenceAssessment {
+  level: 'high' | 'medium' | 'low';
+  score: number;
+  warnings: string[];
+}
+
+/** 当存在变量歧义但仍可试算时给出的低置信度最可能估算 */
+export interface BestEffortEstimate {
+  numericResult: NumericAnswer;
+  confidence: ConfidenceAssessment;
+  assumptionSummary: string;
+}
+
 /** 绑定与求值输出契约 */
 export interface SolveResult {
   status: SolveStatus;
@@ -213,6 +236,12 @@ export interface SolveResult {
   notes: string;
   /** 强约束：仅当 status === 'computable' 时允许非空，其他所有状态必须为 null */
   numericResult: NumericAnswer | null;
+  /** 可选置信度评估与警示 */
+  confidence?: ConfidenceAssessment;
+  /** 当 status 为 ambiguous_variable 等不确定状态时的低置信度最可能估算 */
+  bestEffortEstimate?: BestEffortEstimate | null;
+  /** 同一公式下同时命中的其余多目标子方向求解结果 */
+  additionalResults?: SolveResult[];
 }
 
 /** 公式包导入冲突决策 */

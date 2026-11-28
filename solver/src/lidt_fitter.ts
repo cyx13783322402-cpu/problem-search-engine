@@ -150,11 +150,11 @@ export function fitLidtLinearLeastSquares(
   }
 
   const steps: string[] = [
-    `① 设线性拟合方程 p = a + b·H（共 n = ${targetPts.length} 组数据，p 以 0~1 概率表示）。`,
+    `① 设线性拟合方程 p = a + b·H（说明：若教材或讲义写作 p = a·H + b，则回归斜率对应 a_教材 = b = ${res.b.toFixed(6)}，截距对应 b_教材 = a = ${res.a.toFixed(6)}；两者零损伤外推公式 H_th = -截距/斜率 完全一致）。`,
     `② 计算均值：H̄ = ${res.meanH.toFixed(4)}，p̄ = ${res.meanP.toFixed(4)}（即 ${(res.meanP * 100).toFixed(2)}%）。`,
     `③ 计算离差平方和与交叉积和：S_HH = Σ(H_i - H̄)² = ${res.sHH.toFixed(4)}，S_Hp = Σ(H_i - H̄)(p_i - p̄) = ${res.sHp.toFixed(4)}。`,
-    `④ 求回归斜率与截距：b = S_Hp / S_HH = ${res.b.toFixed(6)}，a = p̄ - b·H̄ = ${res.a.toFixed(6)}（拟合优度 R² = ${res.r2.toFixed(4)}）。`,
-    `⑤ 令零损伤概率 p = 0，外推激光损伤阈值：H_th = -a / b = ${res.hth.toFixed(4)}。`,
+    `④ 求回归斜率与截距：斜率 b = S_Hp / S_HH = ${res.b.toFixed(6)}，截距 a = p̄ - b·H̄ = ${res.a.toFixed(6)}（拟合优度 R² = ${res.r2.toFixed(4)}）。`,
+    `⑤ 令零损伤概率 p = 0，外推激光损伤阈值：H_th = -截距 / 斜率 = ${res.hth.toFixed(4)}。`,
   ];
 
   if (unsaturatedRef !== null) {

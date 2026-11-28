@@ -3,6 +3,7 @@
  * 整合：M1 SQLite 持久化与导入导出 + M2 解析与双索引检索 + M3 通用求解与 1-on-1 拟合器。
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { spawn } from 'node:child_process';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, extname, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,7 +20,16 @@ import {
 } from '../../solver/src/general_solver.ts';
 import { MAX_CHAIN_DEPTH, MultiStepChainSolver } from '../../solver/src/chain_solver.ts';
 import { fitLidtLinearLeastSquares, type LidtDataPoint } from '../../solver/src/lidt_fitter.ts';
+import { evaluateScratchRating, type ScratchEvaluationInput } from '../../solver/src/scratch_evaluator.ts';
 import { solveOpticsFrequency, type OpticsSolveInput } from '../../solver/src/optics_demo_solver.ts';
+import {
+  autoEvaluateDataSeries,
+  computeSampleStats,
+  evaluateCrdsSeries,
+  evaluateMetrologyUncertainty,
+  fitM2Hyperbola,
+} from '../../solver/src/stats_tools.ts';
+import { generateShortAnswer } from '../../solver/src/short_answer_generator.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, '..', 'public');
@@ -218,6 +228,10 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
           overrides?: UserOverrides;
           subject?: string;
           limit?: number;
+          includeShortAnswer?: boolean;
+          useLocalLlm?: boolean;
+          ollamaModel?: string;
+          timeoutMs?: number;
         };
         const text = typeof payload.text === 'string' ? payload.text : '';
         const overrides = payload.overrides;
@@ -242,13 +256,28 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
         const hasReliableMatch = activeCandidates.length > 0 || text.trim().length === 0;
         const displayCandidates = hasReliableMatch ? activeCandidates : lowEvidenceCandidates;
 
-        const results = displayCandidates.map((cand) => {
+        const rawResults = displayCandidates.map((cand) => {
           const rev = store.getRevision(cand.revisionId)!;
           return {
             candidate: cand,
             solveResult: solver.solve(cand, rev, queryFacts, overrides),
             revision: rev,
           };
+        });
+
+        // P5 可解性重排：已可解且高置信度的结果优先于缺量项，同时保留参考知识卡顺序权重
+        const results = [...rawResults].sort((a, b) => {
+          const rankStatus = (r: (typeof rawResults)[number]): number => {
+            if (r.solveResult.status === SOLVE_STATUS.COMPUTABLE) {
+              return (r.solveResult.confidence?.score ?? 90) >= 80 ? 3 : 2;
+            }
+            if (r.solveResult.status === SOLVE_STATUS.READ_ONLY) return 1.5;
+            if (r.solveResult.status === SOLVE_STATUS.AMBIGUOUS_VARIABLE) return 1;
+            return 0;
+          };
+          const diff = rankStatus(b) - rankStatus(a);
+          if (Math.abs(diff) > 0.1) return diff;
+          return b.candidate.score - a.candidate.score;
         });
 
         // 对单步尚未算出的目标量执行受限深度的多步自动链式推导
@@ -264,13 +293,143 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
         }
         const chainResults = chainSolver.solveChains(queryFacts, solvedTargetKinds, overrides);
 
+        // P3 自动实验数据统计派发
+        const cavFact = queryFacts.facts.find((f) => !f.isTarget && f.kindCandidates.includes('distance'));
+        const powerFacts = queryFacts.facts
+          .filter(
+            (f) =>
+              !f.isTarget &&
+              f.numericValue !== undefined &&
+              (f.kindCandidates.includes('power') || f.roleHint === 'ub' || f.roleHint === 'std'),
+          )
+          .map((f) => ({
+            value: f.canonicalValue ?? f.numericValue!,
+            roleHint: f.roleHint,
+            symbolHint: f.symbolHint,
+          }));
+        const statsResults =
+          queryFacts.dataSeries && queryFacts.dataSeries.length > 0
+            ? autoEvaluateDataSeries(queryFacts.dataSeries, queryFacts.normalizedText, powerFacts, cavFact?.canonicalValue)
+            : [];
+
+        let shortAnswer = null;
+        if (payload.includeShortAnswer) {
+          const refCards = results
+            .filter((r) => r.revision.readOnlyReference)
+            .map((r) => ({
+              title: r.revision.title,
+              displayText: r.revision.displayText,
+              notes: r.revision.notes,
+            }));
+          const summaries: string[] = [];
+          for (const r of results) {
+            if (r.solveResult.status === SOLVE_STATUS.COMPUTABLE && r.solveResult.numericResult) {
+              summaries.push(
+                `${r.revision.title}：${r.solveResult.targetSymbol ?? ''} ≈ ${r.solveResult.numericResult.formattedValue} ${r.solveResult.numericResult.unitSymbol}`,
+              );
+            }
+          }
+          for (const ch of chainResults) {
+            summaries.push(`${ch.flowSummary}：${ch.targetSymbol} ≈ ${ch.finalAnswer.formattedValue} ${ch.targetUnitSymbol}`);
+          }
+          for (const st of statsResults) {
+            summaries.push(...st.steps);
+          }
+          shortAnswer = await generateShortAnswer({
+            prompt: text,
+            referenceCards: refCards,
+            solveSummaries: summaries,
+            useLocalLlm: Boolean(payload.useLocalLlm),
+            ollamaModel: payload.ollamaModel,
+            timeoutMs: payload.timeoutMs,
+          });
+        }
+
         sendJson(res, 200, {
-          hasReliableMatch: hasReliableMatch || chainResults.length > 0,
+          hasReliableMatch: hasReliableMatch || chainResults.length > 0 || statsResults.length > 0,
           queryFacts,
           results,
           excludedCandidates,
           chainResults,
+          statsResults,
+          shortAnswer,
         });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/data/stats') {
+        const bodyText = await readRequestBody(req);
+        const payload = JSON.parse(bodyText || '{}') as {
+          mode?: 'sample_stats' | 'metrology_uncertainty' | 'crds' | 'm2_hyperbola';
+          values?: number[];
+          refValue?: number;
+          uB?: number;
+          k?: number;
+          unit?: string;
+          cavityLengthM?: number;
+          points?: Array<{ z: number; d: number }>;
+          wavelengthM?: number;
+        };
+        if (payload.mode === 'metrology_uncertainty') {
+          sendJson(
+            res,
+            200,
+            evaluateMetrologyUncertainty(
+              payload.values ?? [],
+              payload.refValue ?? 0,
+              payload.uB ?? 0,
+              payload.k ?? 2,
+              payload.unit ?? 'W',
+            ),
+          );
+          return;
+        }
+        if (payload.mode === 'crds') {
+          sendJson(res, 200, evaluateCrdsSeries(payload.values ?? [], payload.cavityLengthM ?? 0));
+          return;
+        }
+        if (payload.mode === 'm2_hyperbola') {
+          sendJson(res, 200, fitM2Hyperbola(payload.points ?? [], payload.wavelengthM ?? 1064e-9));
+          return;
+        }
+        sendJson(res, 200, computeSampleStats(payload.values ?? [], payload.unit ?? ''));
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/exam/short-answer') {
+        const bodyText = await readRequestBody(req);
+        const payload = JSON.parse(bodyText || '{}') as {
+          prompt?: string;
+          useLocalLlm?: boolean;
+          ollamaModel?: string;
+          timeoutMs?: number;
+        };
+        const text = typeof payload.prompt === 'string' ? payload.prompt : '';
+        const { parser, searcher, solver } = getPackRuntime();
+        const queryFacts = parser.parse(text);
+        const cands = searcher.search(queryFacts, undefined, 5);
+        const refCards: Array<{ title: string; displayText: string; notes: string }> = [];
+        const summaries: string[] = [];
+        for (const c of cands) {
+          const rev = store.getRevision(c.revisionId)!;
+          if (rev.readOnlyReference) {
+            refCards.push({ title: rev.title, displayText: rev.displayText, notes: rev.notes });
+          } else {
+            const sr = solver.solve(c, rev, queryFacts);
+            if (sr.status === SOLVE_STATUS.COMPUTABLE && sr.numericResult) {
+              summaries.push(`${rev.title}：${sr.targetSymbol ?? ''} ≈ ${sr.numericResult.formattedValue} ${sr.numericResult.unitSymbol}`);
+            }
+          }
+        }
+        const sa = await generateShortAnswer({
+          prompt: text,
+          referenceCards: refCards,
+          solveSummaries: summaries,
+          useLocalLlm: Boolean(payload.useLocalLlm),
+          ollamaModel: payload.ollamaModel,
+          timeoutMs: payload.timeoutMs,
+        });
+        sendJson(res, 200, sa);
         return;
       }
 
@@ -284,6 +443,18 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
           excludeSaturated: Boolean(payload.excludeSaturated),
         });
         sendJson(res, 200, out);
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/scratch/evaluate') {
+        const bodyText = await readRequestBody(req);
+        const payload = JSON.parse(bodyText || '{}') as ScratchEvaluationInput;
+        try {
+          const out = evaluateScratchRating(payload);
+          sendJson(res, 200, out);
+        } catch (err) {
+          sendJson(res, 400, { ok: false, message: (err as Error).message });
+        }
         return;
       }
 
@@ -405,19 +576,72 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
   };
 }
 
+function openBrowserQuietly(url: string): void {
+  try {
+    if (process.platform === 'win32') {
+      const child = spawn('cmd', ['/c', 'start', '', url], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+    } else if (process.platform === 'darwin') {
+      const child = spawn('open', [url], { detached: true, stdio: 'ignore' });
+      child.unref();
+    } else {
+      const child = spawn('xdg-open', [url], { detached: true, stdio: 'ignore' });
+      child.unref();
+    }
+  } catch {
+    // 浏览器拉起失败时静默降级，用户可直接复制终端中的本地地址访问
+  }
+}
+
 const isDirectEntry =
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 
 if (isDirectEntry) {
-  const port = Number(process.env.PORT ?? 43120);
-  startAppServer({ port })
-    .then((running) => {
-      console.log(`开卷考试公式辅助工具离线服务已启动: http://${running.host}:${running.port}`);
-      console.log(`本地 SQLite 数据库: ${running.store.dbPath}`);
-    })
-    .catch((err) => {
-      console.error('启动本地服务失败:', err);
-      process.exit(1);
-    });
+  const hasExplicitPort = process.env.PORT !== undefined && process.env.PORT.trim() !== '';
+  const basePort = Number(hasExplicitPort ? process.env.PORT : 43120);
+  const maxPort = hasExplicitPort ? basePort : 43130;
+  const shouldOpenBrowser =
+    process.argv.includes('--open') || process.env.OPEN_BROWSER === '1';
+
+  (async () => {
+    let running: RunningAppServer | null = null;
+    for (let candidatePort = basePort; candidatePort <= maxPort; candidatePort += 1) {
+      try {
+        running = await startAppServer({ port: candidatePort });
+        break;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException)?.code;
+        if (code === 'EADDRINUSE' && !hasExplicitPort && candidatePort < maxPort) {
+          console.log(`端口 ${candidatePort} 已被占用，自动尝试下一端口 ${candidatePort + 1}...`);
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!running) {
+      throw new Error(`端口范围 ${basePort}~${maxPort} 均被占用，请通过环境变量 PORT 指定空闲端口。`);
+    }
+
+    const url = `http://${running.host}:${running.port}`;
+    const publishedCount = running.store.listPublishedRevisions().length;
+    console.log('============================================================');
+    console.log('开卷考试公式辅助工具（100% 本地离线 · 多步自动链式推导版）');
+    console.log(`访问地址: ${url}`);
+    console.log(`已加载内置公式与参考卡片: ${publishedCount} 条`);
+    console.log(`本地 SQLite 数据库: ${running.store.dbPath}`);
+    console.log('提示: 保持此窗口开启即可使用；测试结束后按 Ctrl+C 关闭服务。');
+    console.log('============================================================');
+
+    if (shouldOpenBrowser) {
+      openBrowserQuietly(url);
+    }
+  })().catch((err) => {
+    console.error('启动本地服务失败:', err);
+    process.exit(1);
+  });
 }

@@ -29,10 +29,14 @@ const ALLOWED_FUNCTIONS = new Set([
   'sin',
   'cos',
   'tan',
+  'asin',
+  'acos',
+  'atan',
   'sqrt',
   'abs',
   'ln',
   'log10',
+  'exp',
 ]);
 
 export interface BoundQuantityValue {
@@ -362,23 +366,54 @@ function evaluateNode(
           value: Math.abs(arg.value),
         };
       }
-      if (node.fn === 'ln' || node.fn === 'log10') {
+      if (node.fn === 'ln' || node.fn === 'log10' || node.fn === 'exp') {
         if (!isDimensionless(arg.dimension) || arg.semanticCategory !== SEMANTIC_CATEGORY.PLAIN) {
           throw new ParseFail(
             'DIMENSION_MISMATCH',
-            `对数函数 ${node.fn}() 参数必须为普通无量纲量`,
+            `${node.fn === 'exp' ? '指数函数' : '对数函数'} ${node.fn}() 参数必须为普通无量纲量`,
           );
         }
-        if (arg.value <= 0) {
+        if ((node.fn === 'ln' || node.fn === 'log10') && arg.value <= 0) {
           throw new ParseFail(
             'OUT_OF_DOMAIN',
             `${node.fn}() 参数必须大于 0，当前值为 ${arg.value}`,
           );
         }
+        const resVal =
+          node.fn === 'ln'
+            ? Math.log(arg.value)
+            : node.fn === 'log10'
+              ? Math.log10(arg.value)
+              : Math.exp(arg.value);
         return {
-          value: node.fn === 'ln' ? Math.log(arg.value) : Math.log10(arg.value),
+          value: resVal,
           dimension: { ...ZERO_DIMENSION },
           semanticCategory: SEMANTIC_CATEGORY.PLAIN,
+        };
+      }
+      if (node.fn === 'asin' || node.fn === 'acos' || node.fn === 'atan') {
+        if (!isDimensionless(arg.dimension) || arg.semanticCategory !== SEMANTIC_CATEGORY.PLAIN) {
+          throw new ParseFail(
+            'DIMENSION_MISMATCH',
+            `反三角函数 ${node.fn}() 参数必须为普通无量纲量`,
+          );
+        }
+        if ((node.fn === 'asin' || node.fn === 'acos') && (arg.value < -1 || arg.value > 1)) {
+          throw new ParseFail(
+            'OUT_OF_DOMAIN',
+            `${node.fn}() 参数必须位于 [-1, 1] 区间，当前值为 ${arg.value}`,
+          );
+        }
+        const resVal =
+          node.fn === 'asin'
+            ? Math.asin(arg.value)
+            : node.fn === 'acos'
+              ? Math.acos(arg.value)
+              : Math.atan(arg.value);
+        return {
+          value: resVal,
+          dimension: { ...ZERO_DIMENSION },
+          semanticCategory: SEMANTIC_CATEGORY.ANGLE,
         };
       }
       throw new ParseFail('UNREGISTERED_FUNCTION', `未支持的函数：${node.fn}`);
