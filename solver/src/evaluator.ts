@@ -439,10 +439,16 @@ function evaluateNode(
       }
 
       if (node.op === '*') {
+        const prodDim = multiplyDimensions(left.dimension, right.dimension);
+        const rawSem = inferProductSemantic(left.semanticCategory, right.semanticCategory);
+        const prodSem =
+          !isDimensionless(prodDim) && rawSem === SEMANTIC_CATEGORY.ANGLE
+            ? SEMANTIC_CATEGORY.PLAIN
+            : rawSem;
         return {
           value: left.value * right.value,
-          dimension: multiplyDimensions(left.dimension, right.dimension),
-          semanticCategory: inferProductSemantic(left.semanticCategory, right.semanticCategory),
+          dimension: prodDim,
+          semanticCategory: prodSem,
         };
       }
 
@@ -450,13 +456,18 @@ function evaluateNode(
         if (right.value === 0) {
           throw new ParseFail('DIVISION_BY_ZERO', '除数为 0，无法计算（零分母诊断）');
         }
+        const divDim = divideDimensions(left.dimension, right.dimension);
+        const rawSem = dimensionEquals(left.dimension, right.dimension)
+          ? SEMANTIC_CATEGORY.PLAIN
+          : inferProductSemantic(left.semanticCategory, right.semanticCategory);
+        const divSem =
+          !isDimensionless(divDim) && rawSem === SEMANTIC_CATEGORY.ANGLE
+            ? SEMANTIC_CATEGORY.PLAIN
+            : rawSem;
         return {
           value: left.value / right.value,
-          dimension: divideDimensions(left.dimension, right.dimension),
-          semanticCategory:
-            dimensionEquals(left.dimension, right.dimension)
-              ? SEMANTIC_CATEGORY.PLAIN
-              : inferProductSemantic(left.semanticCategory, right.semanticCategory),
+          dimension: divDim,
+          semanticCategory: divSem,
         };
       }
 

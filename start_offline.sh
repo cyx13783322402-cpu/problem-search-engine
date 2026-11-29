@@ -20,7 +20,7 @@ for rel in "app/src/server.ts" "content/seeds/laser_course_pack.v1.json" "app/pu
     exit 1
   fi
 done
-echo "[自检 1/3] 核心代码、111 条公式库与本地 KaTeX 资源完整。"
+echo "[自检 1/3] 核心代码、课程知识库与本地 KaTeX 资源完整。"
 
 test_node_runtime() {
   local node_bin="$1"
@@ -121,7 +121,7 @@ fi
 if [[ -f "runtime_data/formulas.sqlite" ]]; then
   echo "[自检 3/3] 已检测到本地 SQLite 数据库 (runtime_data/formulas.sqlite)。"
 else
-  echo "[自检 3/3] 首次启动将自动从 111 条课程种子包初始化本地数据库。"
+  echo "[自检 3/3] 首次启动将自动从 课程种子包初始化本地数据库。"
 fi
 
 if command -v curl >/dev/null 2>&1 && curl -fsS --max-time 1 "http://127.0.0.1:11434/api/tags" >/dev/null 2>&1; then

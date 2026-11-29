@@ -18,7 +18,7 @@ let currentOverrides = {
 };
 
 function renderTexSafe(el, tex, fallbackText) {
-  if (window.katex && typeof window.katex.render === 'function') {
+  if (tex && window.katex && typeof window.katex.render === 'function') {
     try {
       window.katex.render(tex, el, { displayMode: true, throwOnError: true });
       return;
@@ -162,14 +162,51 @@ function renderExamResult(data) {
   const list = document.getElementById('exam-candidates');
   list.innerHTML = '';
 
-  if (!data.results || data.results.length === 0) {
+  for (const result of data.statsResults ?? []) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const title = document.createElement('div');
+    title.className = 'cand-title';
+    title.textContent = result.title;
+    card.appendChild(title);
+    if (result.verdict) {
+      const box = document.createElement('div');
+      box.className = result.passed === true ? 'answer-box' : result.passed === false ? 'err-box' : 'warn-box';
+      box.textContent = `判定：${result.verdict}`;
+      card.appendChild(box);
+    }
+    for (const step of result.steps) {
+      const line = document.createElement('div');
+      line.className = 'step-line';
+      line.textContent = step;
+      card.appendChild(line);
+    }
+    list.appendChild(card);
+  }
+
+  if ((!data.results || data.results.length === 0) && !data.statsResults?.length && !data.chainResults?.length) {
     const empty = document.createElement('div');
     empty.className = 'card';
     empty.textContent = '无匹配公式，请补充求解目标或检查关键词。';
     list.appendChild(empty);
   }
 
-  for (const item of data.results) {
+  const visibleResults = data.results.flatMap((item) => {
+    const shownSymbols = new Set([item.solveResult.targetSymbol]);
+    const additional = [];
+    for (const solveResult of item.solveResult.additionalResults ?? []) {
+      if (shownSymbols.has(solveResult.targetSymbol)) continue;
+      shownSymbols.add(solveResult.targetSymbol);
+      const shownInChain = data.chainResults?.some((chain) =>
+        chain.targetSymbol === solveResult.targetSymbol &&
+        chain.finalAnswer.unitId === solveResult.numericResult?.unitId &&
+        chain.finalAnswer.rawValue === solveResult.numericResult?.rawValue,
+      );
+      if (!shownInChain) additional.push({ ...item, solveResult });
+    }
+    return [item, ...additional];
+  });
+  for (const item of visibleResults) {
     const { candidate: c, solveResult: sr, revision: rev } = item;
     const card = document.createElement('div');
     card.className = 'card';
@@ -196,7 +233,7 @@ function renderExamResult(data) {
 
     const texBox = document.createElement('div');
     texBox.className = 'formula-preview';
-    renderTexSafe(texBox, c.displayTex, c.displayText);
+    renderTexSafe(texBox, sr.selectedExpression ? '' : c.displayTex, sr.selectedExpression ?? c.displayText);
     card.appendChild(texBox);
 
     if (c.matchedEvidences.length > 0) {
@@ -216,6 +253,12 @@ function renderExamResult(data) {
       rb.className = 'ref-box';
       rb.textContent = sr.notes;
       card.appendChild(rb);
+      if (rev.source) {
+        const source = document.createElement('div');
+        source.className = 'muted-text';
+        source.textContent = `出处：${rev.source}`;
+        card.appendChild(source);
+      }
     }
 
     if (sr.domainErrors.length > 0) {

@@ -175,7 +175,7 @@ if ($missingFiles.Count -gt 0) {
     Write-Err '请先将 ZIP 压缩包完整解压到普通文件夹后再双击运行，不要在压缩软件内直接双击！'
     exit 1
 }
-Write-Ok '[自检 1/3] 核心代码、111 条公式库与本地 KaTeX 资源完整。'
+Write-Ok '[自检 1/3] 核心代码、课程知识库与本地 KaTeX 资源完整。'
 
 # 2. Node.js >= 22.18.0（含 node:sqlite）自检与自动补齐
 $ResolvedNode = $null
@@ -210,7 +210,7 @@ $dbPath = Join-Path $RootDir 'runtime_data\formulas.sqlite'
 if (Test-Path $dbPath) {
     Write-Ok '[自检 3/3] 已检测到本地 SQLite 数据库 (runtime_data\formulas.sqlite)。'
 } else {
-    Write-Info '[自检 3/3] 首次启动将自动从 111 条课程种子包初始化本地数据库。'
+    Write-Info '[自检 3/3] 首次启动将自动从 课程种子包初始化本地数据库。'
 }
 
 try {

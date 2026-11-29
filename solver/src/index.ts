@@ -5,3 +5,6 @@ export * from './general_solver.ts';
 export * from './chain_solver.ts';
 export * from './lidt_fitter.ts';
 export * from './scratch_evaluator.ts';
+export * from './stats_tools.ts';
+export * from './short_answer_generator.ts';
+export * from './course_worksheets.ts';

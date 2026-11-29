@@ -6,6 +6,7 @@
  * 4. M² 因子多位置光斑直径二次多项式（双曲线）最小二乘拟合（ISO 11146 / GB/T 27666）
  */
 import type { DataSeriesFact } from '../../contracts/src/interfaces.ts';
+import { UnitRegistry } from './units.ts';
 
 const C_VACUUM = 299792458;
 
@@ -171,6 +172,8 @@ export interface M2HyperbolaFitResult {
   waistDiameterD0: number;
   divergenceFullTheta: number;
   m2Factor: number;
+  kFactor?: number;
+  coefficients?: { A: number; B: number; C: number };
   rayleighLength: number;
   rSquared: number;
   steps: string[];
@@ -273,6 +276,7 @@ export function fitM2Hyperbola(
   const d0 = Math.sqrt(d0Sq);
   const thetaFull = Math.sqrt(C);
   const m2 = (Math.PI * d0 * thetaFull) / (4 * wavelengthM);
+  const kFactor = m2 > 0 ? 1 / m2 : 0;
   const zR = d0 / thetaFull;
   const meanY = sy / s0;
   let ssTot = 0, ssRes = 0;
@@ -289,19 +293,25 @@ export function fitM2Hyperbola(
     waistDiameterD0: d0,
     divergenceFullTheta: thetaFull,
     m2Factor: m2,
+    kFactor,
+    coefficients: { A, B, C },
     rayleighLength: zR,
     rSquared,
     steps: [
-      `① 对 ${points.length} 组 (z, d²) 执行最小二乘拟合得 d²(z) = ${A.toExponential(4)} + (${B.toExponential(4)})z + (${C.toExponential(4)})z²（R² = ${rSquared.toFixed(4)}）。`,
-      `② 束腰位置 z₀ = ${(z0 * 1000).toFixed(2)} mm，束腰直径 d₀ = ${(d0 * 1000).toFixed(3)} mm，全角发散角 Θ = ${(thetaFull * 1000).toFixed(3)} mrad。`,
-      `③ 光束质量因子 M² = π·d₀·Θ/(4λ) = ${m2.toFixed(3)}，瑞利长度 z_R = ${(zR * 1000).toFixed(2)} mm。`,
+      `① z 以 m 计，d² 的观测值为 ${points.map(pt => (pt.d ** 2 * 1e6).toPrecision(5)).join('、')} mm²。拟合 d²=A+Bz+Cz² 得 A=${(A * 1e6).toPrecision(5)} mm²，B=${(B * 1e6).toPrecision(5)} mm²/m，C=${(C * 1e6).toPrecision(5)} mm²/m²（R²=${rSquared.toFixed(4)}）。`,
+      `② z₀ = −B/(2C) = ${z0.toPrecision(5)} m，d₀ = √(A−B²/(4C)) = ${(d0 * 1000).toPrecision(5)} mm，远场全角 Θ = √C = ${(thetaFull * 1000).toPrecision(5)} mrad，单侧 z_R = d₀/Θ = ${zR.toPrecision(5)} m，共焦参数为 2z_R。`,
+      `③ M² = π·d₀·Θ/(4λ) = ${m2.toPrecision(5)}，K = 1/M² = ${kFactor.toPrecision(5)}，BPP = K_F = d₀Θ/4 = ${(d0 * thetaFull * 2.5e5).toPrecision(5)} mm·mrad。`,
     ],
   };
 }
 
 export interface AutoStatsDispatchOutput {
-  kind: 'crds' | 'metrology_uncertainty' | 'power_stability' | 'sample_stats';
+  kind: 'crds' | 'metrology_uncertainty' | 'power_stability' | 'sample_stats' | 'm2_hyperbola' | 'surface_defect' | 'eyewear_course_table' | 'lidt_course_table';
   title: string;
+  status?: 'evaluated' | 'missing_input';
+  verdict?: string;
+  passed?: boolean | null;
+  missingInputs?: string[];
   metrics: Array<{ name: string; symbol: string; value: number; unit: string }>;
   steps: string[];
 }
@@ -312,9 +322,47 @@ export function autoEvaluateDataSeries(
   normalizedText: string,
   scalarPowerFacts: ReadonlyArray<{ value: number; roleHint?: string; symbolHint?: string }>,
   cavityLengthM?: number,
+  beamWavelengthM?: number,
+  units?: UnitRegistry,
 ): AutoStatsDispatchOutput[] {
   const outputs: AutoStatsDispatchOutput[] = [];
+  const [positions, ...extraPositions] = seriesList.filter((s) => s.label === 'beam_z');
+  const [diameters, ...extraDiameters] = seriesList.filter((s) => s.label === 'beam_d');
+  if (
+    beamWavelengthM && beamWavelengthM > 0 &&
+    positions?.unit === 'm' && diameters?.unit === 'm' &&
+    extraPositions.length === 0 && extraDiameters.length === 0 &&
+    positions.values.length === diameters.values.length && diameters.values.every((d) => d > 0)
+  ) {
+    const fit = fitM2Hyperbola(positions.values.map((z, i) => ({ z, d: diameters.values[i]! })), beamWavelengthM);
+    if (fit.ok) {
+      const steps = [...fit.steps];
+      if (/15175|式\s*\(22\)|直径.*半径|半径.*直径/.test(normalizedText)) {
+        steps.push(`④ 直径 d₀ 与全角 Θ 分别减半为半径 ω₀ 与半角 θ，M² = πω₀θ/λ。以直径平方拟合时，由式（17）–（20）得到 M² = π√(AC−B²/4)/(4λ)。原件式（22）印刷少了分母 4，直套得 ${(4 * fit.m2Factor).toPrecision(5)}，是按定义式结果的 4 倍。`,
+          '出处：GB_T 15175-2012_固体激光器主要参数测量方法.pdf，PDF p14–15（印刷 p11–12），式（16）–（22）。');
+      }
+      if (positions.values.length === 3) steps.push('三组点足以解三个系数，正式测量还需满足相应的采样布置和测点要求。');
+      outputs.push({
+        kind: 'm2_hyperbola',
+        title: '光束质量双曲线拟合',
+        metrics: [
+          ...Object.entries(fit.coefficients ?? {}).map(([symbol, value]) => ({
+            name: '拟合系数 ' + symbol, symbol, value, unit: symbol === 'A' ? 'm²' : symbol === 'B' ? 'm²/m' : 'm²/m²',
+          })),
+          { name: '束腰位置', symbol: 'z₀', value: fit.waistPositionZ0, unit: 'm' },
+          { name: '束腰直径', symbol: 'd₀', value: fit.waistDiameterD0, unit: 'm' },
+          { name: '全角发散角', symbol: 'Θ', value: fit.divergenceFullTheta, unit: 'rad' },
+          { name: '光束质量因子', symbol: 'M²', value: fit.m2Factor, unit: '1' },
+          { name: '光束传输因子', symbol: 'K', value: fit.kFactor ?? (1 / fit.m2Factor), unit: '1' },
+          { name: '瑞利长度', symbol: 'z_R', value: fit.rayleighLength, unit: 'm' },
+          { name: '光束参数积', symbol: 'BPP', value: fit.waistDiameterD0 * fit.divergenceFullTheta / 4, unit: 'm·rad' },
+        ],
+        steps,
+      });
+    }
+  }
   for (const ser of seriesList) {
+    if (ser.label === 'beam_z' || ser.label === 'beam_d' || ser.label?.startsWith('lidt_')) continue;
     const unitScale =
       ser.unit === 'μs' || ser.unit === 'us'
         ? 1e-6
@@ -348,16 +396,24 @@ export function autoEvaluateDataSeries(
       const kMatch = normalizedText.match(/(?:包含因子[^0-9]{0,6})?\bk\s*[=为]\s*([1-5](?:\.\d+)?)/i);
       const kVal = kFact?.value ?? (kMatch ? Number(kMatch[1]) : 2);
       if (refFact && ubFact) {
-        const r = evaluateMetrologyUncertainty(ser.values, refFact.value, ubFact.value, kVal, ser.unit ?? 'W');
-        if (r.ok) {
+        const seriesUnit = ser.unit ?? 'W';
+        const powerUnit = (units ?? UnitRegistry.createDefault()).resolve(seriesUnit);
+        const r = powerUnit?.canonicalUnitId === 'W' ? evaluateMetrologyUncertainty(
+          ser.values,
+          (refFact.value - powerUnit.offsetToCanonical) / powerUnit.scaleToCanonical,
+          ubFact.value / powerUnit.scaleToCanonical,
+          kVal,
+          seriesUnit,
+        ) : null;
+        if (r?.ok) {
           outputs.push({
             kind: 'metrology_uncertainty',
             title: 'JJF 1059.1 示值校准与不确定度评定',
             metrics: [
-              { name: '测量平均值', symbol: 'P̄', value: r.mean, unit: ser.unit ?? 'W' },
+              { name: '测量平均值', symbol: 'P̄', value: r.mean, unit: seriesUnit },
               { name: '相对示值误差', symbol: 'δ', value: r.relativeErrorRatio, unit: '1' },
-              { name: 'A 类不确定度', symbol: 'u_A', value: r.typeAUncertainty, unit: ser.unit ?? 'W' },
-              { name: '扩展不确定度 (k=2)', symbol: 'U', value: r.expandedUncertainty, unit: ser.unit ?? 'W' },
+              { name: 'A 类不确定度', symbol: 'u_A', value: r.typeAUncertainty, unit: seriesUnit },
+              { name: `扩展不确定度 (k=${kVal})`, symbol: 'U', value: r.expandedUncertainty, unit: seriesUnit },
             ],
             steps: r.steps,
           });

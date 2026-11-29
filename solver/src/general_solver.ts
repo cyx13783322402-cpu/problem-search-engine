@@ -37,6 +37,15 @@ import {
 } from './evaluator.ts';
 import { UnitRegistry, dimensionEquals } from './units.ts';
 
+const REFLECTION_CONTEXT_RULES: Partial<Record<string, RegExp>> = {
+  'formula-safety-goggle-od-trans': /护目镜|防护镜|\bOD\b|光密度/i,
+  'formula-laser-efficiency': /效率|电光|光光|η/,
+  'formula-optics-fresnel-normal': /菲涅尔|正入射|折射率|界面/,
+  'formula-laser-fp-finesse': /精细度|线宽|F-P|法布里|FSR|FWHM/i,
+  'formula-laser-duty-cycle': /占空比|重频|重复频率|脉冲周期|f_?rep/i,
+  'formula-laser-photon-lifetime': /光子寿命|阈值增益/,
+};
+
 export interface RevisionValidationIssue {
   level: 'error' | 'warning';
   message: string;
@@ -168,12 +177,15 @@ export class GeneralFormulaSolver implements FormulaSolver {
 
     // 2. 检查显式槽位绑定覆写 slotBindings[slotId] = factId
     const explicitFactId = overrides?.slotBindings?.[slot.slotId];
+    const requiresAveragePower = slot.slotId === 'slot-od-p' || slot.slotId === 'slot-pp-pavg';
     const numericFacts = facts.facts.filter(
       (f) =>
         !f.isTarget &&
         !f.negated &&
         f.numericValue !== undefined &&
-        f.kindCandidates.includes(slot.kindId),
+        f.kindCandidates.includes(slot.kindId) &&
+        (!requiresAveragePower || f.roleHint !== 'peak') &&
+        ((f.roleHint !== 'pit_diameter' && f.roleHint !== 'scratch_length') || slot.objectRole === f.roleHint),
     );
 
     let matchedFact: QueryFact | undefined;
@@ -235,7 +247,18 @@ export class GeneralFormulaSolver implements FormulaSolver {
           slot.objectRole === 'pointing' ||
           slot.objectRole === 'centroid_shift' ||
           slot.objectRole === 'tof' ||
-          slot.objectRole === 'lidar_range'
+          slot.objectRole === 'lidar_range' ||
+          slot.objectRole === 'fringe_count' ||
+          slot.objectRole === 'image_sep' ||
+          slot.objectRole === 'line_width' ||
+          slot.objectRole === 'wp_par' ||
+          slot.objectRole === 'wp_perp' ||
+          slot.objectRole === 'scat_bg' ||
+          slot.objectRole === 'scat_sample' ||
+          slot.objectRole === 'scat_std' ||
+          slot.objectRole === 'scat_std_loss' ||
+          slot.objectRole === 'ringdown_empty' ||
+          slot.objectRole === 'ringdown_sample'
         ) {
           candidates = candidates.filter(
             (f) => f.objectLabel === slot.objectRole || f.roleHint === slot.objectRole,
@@ -258,8 +281,19 @@ export class GeneralFormulaSolver implements FormulaSolver {
             );
           }
         } else if (!slot.objectRole) {
-          if (slot.kindId === 'time' && candidates.some((f) => f.roleHint === 'meas' || f.roleHint === 'sys' || f.roleHint === 'autocorr')) {
-            candidates = candidates.filter((f) => f.roleHint !== 'meas' && f.roleHint !== 'sys' && f.roleHint !== 'autocorr');
+          if (slot.slotId === 'slot-spg-t') {
+            const expOnly = candidates.filter((f) => f.roleHint === 'exposure_time');
+            if (expOnly.length > 0) {
+              candidates = expOnly;
+            } else {
+              candidates = candidates.filter((f) => f.roleHint !== 'pulse_width' && f.roleHint !== 'meas' && f.roleHint !== 'sys' && f.roleHint !== 'det' && f.roleHint !== 'osc' && f.roleHint !== 'autocorr');
+            }
+          } else if (slot.kindId === 'time' && (slot.localVarId === 'tau' || /脉宽|脉冲宽度/.test(slot.definition))) {
+            candidates = candidates.filter(
+              (f) => f.roleHint !== 'exposure_time' && f.roleHint !== 'meas' && f.roleHint !== 'sys' && f.roleHint !== 'det' && f.roleHint !== 'osc' && f.roleHint !== 'autocorr',
+            );
+          } else if (slot.kindId === 'time' && candidates.some((f) => f.roleHint === 'meas' || f.roleHint === 'sys' || f.roleHint === 'det' || f.roleHint === 'osc' || f.roleHint === 'autocorr')) {
+            candidates = candidates.filter((f) => f.roleHint !== 'meas' && f.roleHint !== 'sys' && f.roleHint !== 'det' && f.roleHint !== 'osc' && f.roleHint !== 'autocorr');
           } else if (slot.slotId === 'slot-tbp-dv') {
             candidates = candidates.filter((f) => {
               const ctxStart = Math.max(0, (f.span?.start ?? 0) - 18);
@@ -297,6 +331,7 @@ export class GeneralFormulaSolver implements FormulaSolver {
               (f) =>
                 f.roleHint !== 'mpe' &&
                 f.roleHint !== 'in' &&
+                f.roleHint !== 'ref' &&
                 f.roleHint !== 'od' &&
                 f.roleHint !== 'focal' &&
                 f.roleHint !== 'aperture',
@@ -312,6 +347,20 @@ export class GeneralFormulaSolver implements FormulaSolver {
         const exactResolved = candidates.filter((f) => f.kindCandidates.length === 1 && f.state === 'resolved');
         if (exactResolved.length === 1) {
           candidates = exactResolved;
+        }
+      }
+      // 若多问复合题干在后文重复提及同一已知数值（如“(2) 测量该 55 W 激光输出…”），按归一化数值去重避免误报歧义
+      if (candidates.length > 1 && candidates.every((f) => f.canonicalValue !== undefined)) {
+        const refVal = candidates[0]!.canonicalValue!;
+        const allSameValue = candidates.every(
+          (f) => Math.abs(f.canonicalValue! - refVal) <= Math.max(Math.abs(refVal) * 1e-6, 1e-12),
+        );
+        if (allSameValue) {
+          const preferred =
+            candidates.find((f) => f.symbolHint !== undefined) ??
+            candidates.find((f) => f.roleHint !== undefined) ??
+            candidates[0]!;
+          candidates = [preferred];
         }
       }
       if (candidates.length > 1) {
@@ -469,6 +518,43 @@ export class GeneralFormulaSolver implements FormulaSolver {
     }
 
     // 2. 确定优先级排序后的求解方向（含上下文语境门控与波形/材质偏好评分）
+    const prompt = facts.normalizedText;
+    const formulaId = revision.formulaId;
+    const gaussian = /高斯|d_?86\.5/i.test(prompt);
+    const flatTop = /平顶/.test(prompt);
+    const reflectionExperiment = /双反射|二次反射|光腔衰荡|CRDS/i.test(prompt);
+    const reflectionContext = reflectionExperiment ? REFLECTION_CONTEXT_RULES[formulaId] : undefined;
+    const incompatibleBeamProfile =
+      (formulaId === 'formula-optics-spot-area' && gaussian && !flatTop &&
+        facts.facts.some((f) => f.isTarget && /有效(?:光斑)?面积|A_?eff/i.test(f.span?.rawText ?? ''))) ||
+      (formulaId === 'formula-laser-gaussian-effective-area' && flatTop && !gaussian);
+    const usesMeasuredFocus =
+      formulaId === 'formula-laser-diffraction-limit' &&
+      facts.facts.some((f) => !f.isTarget && !f.negated && f.roleHint === 'focal' && f.numericValue !== undefined) &&
+      !/衍射极限|理想发散|艾里|Airy|倍率因子|β/i.test(prompt);
+    if (incompatibleBeamProfile || usesMeasuredFocus || (reflectionContext && !reflectionContext.test(prompt))) {
+      const reason = incompatibleBeamProfile
+        ? '题干光斑分布与公式的适用条件不符。'
+        : usesMeasuredFocus
+          ? '实测焦斑的远场发散角应使用焦平面法。'
+          : '反射测量题未给出使用该公式所需的测量情境。';
+      return {
+        status: SOLVE_STATUS.CONDITION_CONFLICT,
+        formulaId,
+        revisionId: revision.revisionId,
+        solveFormId: null,
+        targetSymbol: null,
+        targetUnitSymbol: null,
+        bindings: [],
+        conversions: [],
+        missingPaths: [],
+        conflictReasons: [reason],
+        domainErrors: [],
+        steps: [],
+        notes: reason,
+        numericResult: null,
+      };
+    }
     if (
       revision.formulaId === 'formula-safety-goggle-diameter-scale' &&
       !/缩比|缩放|吸收玻璃|塑料/.test(facts.normalizedText)
@@ -618,11 +704,160 @@ export class GeneralFormulaSolver implements FormulaSolver {
         numericResult: null,
       };
     }
+    if (
+      revision.formulaId === 'formula-optics-grating-littrow' &&
+      !/Littrow|利特罗|闪耀|光栅|刻线/i.test(facts.normalizedText)
+    ) {
+      return {
+        status: SOLVE_STATUS.MISSING_QUANTITY,
+        formulaId: revision.formulaId,
+        revisionId: revision.revisionId,
+        solveFormId: null,
+        targetSymbol: null,
+        targetUnitSymbol: null,
+        bindings: [],
+        conversions: [],
+        missingPaths: [],
+        conflictReasons: [],
+        domainErrors: [],
+        steps: [],
+        notes: '未涉及闪耀光栅或利特罗衍射场景，已跳过光栅专项公式。',
+        numericResult: null,
+      };
+    }
+    if (
+      (revision.formulaId === 'formula-laser-far-field-div' ||
+        revision.formulaId === 'formula-laser-diffraction-limit') &&
+      /平行差|分辨力|分辨率/.test(facts.normalizedText) &&
+      !/衍射极限|发散角|束散角|焦面光斑/.test(facts.normalizedText)
+    ) {
+      return {
+        status: SOLVE_STATUS.MISSING_QUANTITY,
+        formulaId: revision.formulaId,
+        revisionId: revision.revisionId,
+        solveFormId: null,
+        targetSymbol: null,
+        targetUnitSymbol: null,
+        bindings: [],
+        conversions: [],
+        missingPaths: [],
+        conflictReasons: [],
+        domainErrors: [],
+        steps: [],
+        notes: '题干为光学元件平行差/分辨力测试，非远场发散角或衍射极限计算场景。',
+        numericResult: null,
+      };
+    }
+    if (
+      revision.formulaId === 'formula-safety-goggle-od-trans' &&
+      !/OD|护目镜|防护镜|光密度|透过率|透射率/i.test(facts.normalizedText)
+    ) {
+      return {
+        status: SOLVE_STATUS.MISSING_QUANTITY,
+        formulaId: revision.formulaId,
+        revisionId: revision.revisionId,
+        solveFormId: null,
+        targetSymbol: null,
+        targetUnitSymbol: null,
+        bindings: [],
+        conversions: [],
+        missingPaths: [],
+        conflictReasons: [],
+        domainErrors: [],
+        steps: [],
+        notes: '未涉及护目镜光密度 OD 与透过率换算场景，已跳过该公式。',
+        numericResult: null,
+      };
+    }
+    const gjbContextRules: Partial<Record<string, [RegExp, string]>> = {
+      'formula-gjb-parallelism': [/平行差|楔角|自准直|干涉条纹/, '未涉及光学元件平行差测试场景，已跳过平行差公式。'],
+      'formula-gjb-resolution': [/分辨力|分辨率|分辨率板|平行光管/, '未涉及光学元件分辨力测试场景，已跳过分辨力公式。'],
+      'formula-gjb-waveplate-opd': [/波片|相位延迟/, '未涉及波片光程差/相位延迟测试场景，已跳过波片公式。'],
+      'formula-gjb-scattering-loss': [/散射损耗|积分球|标准样品|标样|硫酸钡|BaSO/i, '未涉及积分球散射损耗测试场景，已跳过散射损耗公式。'],
+      'formula-laser-capacitor-energy': [/电容|储能|充电电压|μF|uF|mF|nF|pF/i, '未涉及脉冲电源电容储能场景，已跳过电容储能公式。'],
+      'formula-laser-linear-power-density': [/线功率密度|W\/cm(?![²2^])|线性外推/i, '未涉及强激光线功率密度场景，已跳过线功率密度公式。'],
+      'formula-optics-photon-energy': [/光子|eV|单光子/i, '未涉及光子能量计算场景，已跳过单光子能量公式。'],
+      'formula-laser-cavity-loss': [/旋转窗台|单界面损耗|腔损耗|菲涅尔损耗|损耗比较/, '未涉及谐振腔损耗比较法场景，已跳过腔损耗公式。'],
+    };
+    const gjbGate = gjbContextRules[revision.formulaId];
+    if (gjbGate && !gjbGate[0].test(facts.normalizedText)) {
+      return {
+        status: SOLVE_STATUS.MISSING_QUANTITY,
+        formulaId: revision.formulaId,
+        revisionId: revision.revisionId,
+        solveFormId: null,
+        targetSymbol: null,
+        targetUnitSymbol: null,
+        bindings: [],
+        conversions: [],
+        missingPaths: [],
+        conflictReasons: [],
+        domainErrors: [],
+        steps: [],
+        notes: gjbGate[1],
+        numericResult: null,
+      };
+    }
+    if (
+      revision.formulaId === 'formula-optics-fresnel-normal' &&
+      /平行差|自准直|像点间距/.test(facts.normalizedText) &&
+      !/菲涅尔|界面反射率|反射率|正入射/.test(facts.normalizedText)
+    ) {
+      return {
+        status: SOLVE_STATUS.MISSING_QUANTITY,
+        formulaId: revision.formulaId,
+        revisionId: revision.revisionId,
+        solveFormId: null,
+        targetSymbol: null,
+        targetUnitSymbol: null,
+        bindings: [],
+        conversions: [],
+        missingPaths: [],
+        conflictReasons: [],
+        domainErrors: [],
+        steps: [],
+        notes: '题干为平行差/自准直几何测量，非界面菲涅尔反射率计算。',
+        numericResult: null,
+      };
+    }
+    if (
+      revision.formulaId === 'formula-laser-rayleigh' &&
+      facts.facts.some(
+        (f) =>
+          !f.isTarget &&
+          !f.negated &&
+          f.kindCandidates.includes('m2_factor') &&
+          f.canonicalValue !== undefined &&
+          Math.abs(f.canonicalValue - 1) > 1e-6,
+      )
+    ) {
+      return {
+        status: SOLVE_STATUS.CONDITION_CONFLICT,
+        formulaId: revision.formulaId,
+        revisionId: revision.revisionId,
+        solveFormId: null,
+        targetSymbol: null,
+        targetUnitSymbol: null,
+        bindings: [],
+        conversions: [],
+        missingPaths: [],
+        conflictReasons: ['题干已给出实际光束质量因子 M² ≠ 1，应采用含 M² 的实际瑞利长度公式 z_R = π·ω₀²/(M²·λ)。'],
+        domainErrors: [],
+        steps: [],
+        notes: '题干已给出 M² ≠ 1，禁用理想基模（M² = 1）瑞利长度公式以避免冲突结果。',
+        numericResult: null,
+      };
+    }
 
     const explicitTargetKinds = overrides?.targetKindId
       ? [overrides.targetKindId]
       : facts.targetKindIds;
-    const reviewedForms = revision.solveForms.filter((sf) => sf.reviewed);
+    const explicitMpe = formulaId === 'formula-laser-od-goggles' && facts.facts.some(
+      (f) => !f.isTarget && !f.negated && f.roleHint === 'mpe' && f.numericValue !== undefined,
+    );
+    const reviewedForms = revision.solveForms.filter(
+      (sf) => sf.reviewed && !(explicitMpe && sf.constantIds.includes('const-mpe-uva-cw')),
+    );
     const matchedTargetForms =
       explicitTargetKinds.length > 0
         ? reviewedForms.filter((sf) => {
@@ -650,8 +885,24 @@ export class GeneralFormulaSolver implements FormulaSolver {
       };
     }
 
+    const hasD865Fact = facts.facts.some((f) => !f.isTarget && !f.negated && f.roleHint === 'd865');
+    const explicitGaussianFluence =
+      (gaussian && !flatTop) ||
+      /按高斯|高斯光束(?:等效)?面积|高斯脉冲/.test(facts.normalizedText) ||
+      hasD865Fact;
     const scoreFormContext = (sfId: string): number => {
       let s = 0;
+      if (explicitGaussianFluence && !/按平顶|平顶光束(?:等效)?面积/.test(facts.normalizedText)) {
+        if (sfId === 'sf-fl-gd865' || sfId === 'sf-fl-ep-gd865' || sfId === 'sf-irr-gd865') s += 30;
+        else if (sfId === 'sf-fl-ed' || sfId === 'sf-fl-ep-hd' || sfId === 'sf-irr-pd') s -= 20;
+      }
+      if (/半角/.test(facts.normalizedText) && !/全角/.test(facts.normalizedText)) {
+        if (sfId.includes('half')) s += 20;
+        else if (sfId.includes('full')) s -= 15;
+      } else if (/全角/.test(facts.normalizedText) && !/半角/.test(facts.normalizedText)) {
+        if (sfId.includes('full')) s += 20;
+        else if (sfId.includes('half')) s -= 15;
+      }
       if (/sech2|sech²|双曲正割/i.test(facts.normalizedText)) {
         if (sfId.includes('sech2')) s += 25;
         else if (sfId.includes('gauss')) s -= 10;
@@ -1146,7 +1397,14 @@ export class GeneralFormulaSolver implements FormulaSolver {
     const formatted = formatSignificant(evalOut.value, 4);
 
     // 构造清晰、可直接抄写到试卷上的完整带数解题过程
-    const substitutedRhs = sf.rhs.replace(/\b[a-zA-Z_][a-zA-Z0-9_]*\b/g, (token) => {
+    const variables = /\b[a-zA-Z_][a-zA-Z0-9_]*\b/g;
+    const displaySymbols = new Map(usedBindings.map((b) => [b.localVarId, b.displaySymbol]));
+    const symbolicRhs = sf.rhs.replace(variables, (token) => {
+      if (token === 'pi') return 'π';
+      return displaySymbols.get(token) ?? token;
+    }).replace(/ \* /g, ' · ').replace(/\bsqrt\(/g, '√(');
+    const selectedExpression = `${targetSlot.displaySymbol} = ${symbolicRhs}`;
+    const substitutedRhs = sf.rhs.replace(variables, (token) => {
       const bound = env.get(token);
       if (!bound) return token;
       const valText = formatSignificant(bound.value, 4);
@@ -1174,7 +1432,7 @@ export class GeneralFormulaSolver implements FormulaSolver {
     );
     const tplSummary = sf.stepTemplates.join('；');
     steps.push(
-      `② 选用公式（${sf.title}）：${revision.displayText}${tplSummary ? `（${tplSummary}）` : ''}。`,
+      `② 选用公式：${selectedExpression}${tplSummary ? `（${tplSummary}）` : ''}。`,
     );
     steps.push(
       `③ 代入数值计算：${targetSlot.displaySymbol} = ${substitutedRhs} ≈ ${formatted} ${targetSlot.canonicalUnitId}。`,
@@ -1183,6 +1441,9 @@ export class GeneralFormulaSolver implements FormulaSolver {
     const extraNotes: string[] = [];
     if (targetSlot.canonicalUnitId === 'rad') {
       extraNotes.push(`${formatSignificant(evalOut.value * 1000, 4)} mrad`);
+      if (Math.abs(evalOut.value) > 0 && Math.abs(evalOut.value) < 0.01) {
+        extraNotes.push(`${formatSignificant(evalOut.value * 206265, 4)}″`);
+      }
     } else if (targetSlot.canonicalUnitId === 'm·rad') {
       extraNotes.push(`${formatSignificant(evalOut.value * 1e6, 4)} mm·mrad`);
     } else if (targetSlot.canonicalUnitId === 'm^2') {
@@ -1277,6 +1538,7 @@ export class GeneralFormulaSolver implements FormulaSolver {
       missingPaths: [],
       conflictReasons: [],
       domainErrors: [],
+      selectedExpression,
       steps,
       notes: revision.notes,
       numericResult: {

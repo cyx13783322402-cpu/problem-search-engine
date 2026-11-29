@@ -48,7 +48,11 @@ test('课程包扩充验证：条目数 >= 55 且包含全部新标准参考卡'
       'ref-gb7247-safety-classes',
       'ref-jjg249-jjf2363-metrology',
       'ref-gb41572-pulse-timing',
-      'ref-gjb7367-gb32831-high-energy',
+      'ref-far-field-beam-quality',
+      'ref-near-field-quality-metrics',
+      'ref-beam-propagation-measurement',
+      'ref-lidt-diagnostics-comparability',
+      'ref-uncertainty-evaluation',
     ]) {
       assert.ok(ids.has(reqId), `缺少标准参考卡 ${reqId}`);
     }

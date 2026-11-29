@@ -1,8 +1,7 @@
 # 题干解析与候选检索模块（retrieval/）
 
-本目录归属 **任务单 C（题干与检索）**，当前为 M0 交接占位说明，将在 M2 阶段展开完整实现。
+本目录归属 **任务单 C（题干与检索）**，实现 `contracts/src/interfaces.ts` 中的 `FormulaParser` 与 `CandidateSearcher` 契约。
 
-## 契约入口
-- 实现 `contracts/src/interfaces.ts` 中的 `FormulaParser.parse` 与 `CandidateSearcher.search`。
-- 早期开发可直接使用 `contracts/src/in_memory_repo.ts` 提供的 `InMemoryFormulaRepository` 及 `contracts/src/fixtures/optics_samples.ts` 固定样题。
-- 待 `storage/` 在 M1 完成持久化查询接口后接入真实 SQLite FTS5 与精确别名索引。
+## 核心源码
+- `src/parser.ts`（`RuleBasedFormulaParser`）：离线规则解析器，负责从中文/符号混合题干及 Markdown 表格中提取物理量数值、单位标准化、角色提示（`roleHint`，严格区分全角/半角、高斯 $d_{86.5}$/平顶口径、应力/力、激光雷达距离/反射率、平行差/角分辨力等）、否定条件与多组数据序列（`DataSeries`）。
+- `src/searcher.ts`（`DualIndexCandidateSearcher`）：融合 SQLite FTS5 BM25 全文检索、精确符号别名匹配、目标物理量/已知量槽位覆盖度与考前黑板重点权重的双索引评分与证据守门引擎。

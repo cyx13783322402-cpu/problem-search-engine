@@ -187,8 +187,8 @@ export const CALC_ITERATION_BANK: CalcIterationCase[] = [
     group: 'B_colloquial',
     title: 'GB 30863 塑料材质护目镜直径缩比等效辐照度',
     prompt: '某塑料材质激光防护眼镜实际承受辐照度为 200 W/cm²，入射激光光束直径 d = 3 mm，按 GB 30863 塑料直径缩比公式求等效辐照度 E_eq。',
-    numericTargets: [{ label: 'Eeq', expected: 200e4 * Math.pow(3, 1.2233) }],
-    notes: 'E_eq = 200 W/cm² · 3^1.2233 ≈ 766.49 W/cm² (7.665e6 W/m²)',
+    numericTargets: [{ label: 'Eeq', expected: 200e4 / Math.pow(3, 1.2233) }],
+    notes: 'E_eq = 200 W/cm² / 3^1.2233 ≈ 52.16 W/cm² (5.216e5 W/m²)',
   },
   {
     id: 'B06',
@@ -322,9 +322,9 @@ export const CALC_ITERATION_BANK: CalcIterationCase[] = [
     prompt: '连续激光功率 P = 200 W，光斑直径 d = 4 mm，照射吸收玻璃激光护目镜，按 GB 30863 直径缩比公式先求实际辐照度 E 并换算等效辐照度 E_eq。',
     numericTargets: [
       { label: 'E', expected: 200 / ((Math.PI * Math.pow(4e-3, 2)) / 4) },
-      { label: 'Eeq', expected: (200 / ((Math.PI * Math.pow(4e-3, 2)) / 4)) * Math.pow(4, 1.1693) },
+      { label: 'Eeq', expected: (200 / ((Math.PI * Math.pow(4e-3, 2)) / 4)) / Math.pow(4, 1.1693) },
     ],
-    notes: 'E ≈ 1.5915e7 W/m²；E_eq ≈ 8.051e7 W/m²',
+    notes: 'E ≈ 1.5915e7 W/m²；E_eq ≈ 3.147e6 W/m²',
   },
   {
     id: 'C06',

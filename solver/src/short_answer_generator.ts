@@ -8,6 +8,7 @@ export interface ShortAnswerRefInput {
   title: string;
   displayText: string;
   notes: string;
+  source?: string;
 }
 
 export interface ShortAnswerRequest {
@@ -36,10 +37,18 @@ export function buildOfflineTemplateShortAnswer(req: ShortAnswerRequest): string
   const sections: string[] = [];
 
   if (req.referenceCards.length > 0) {
-    const topCards = req.referenceCards.slice(0, 2);
+    const hasConceptAsk =
+      /(?:简述|说明|为何|为什么|区别|差异|对比|原理|危害|成因|作用|措施|分类|铁律|要求|检验|如何|哪[些两类]|写出|替代设备|适用性)/.test(
+        req.prompt,
+      );
+    const isLongMultiTopicConcept =
+      (req.solveSummaries?.length ?? 0) === 0 && req.prompt.length >= 55 && req.referenceCards.length >= 4;
+    const maxCards = isLongMultiTopicConcept ? 4 : (req.solveSummaries?.length ?? 0) === 0 || hasConceptAsk ? 3 : 2;
+    const topCards = req.referenceCards.slice(0, maxCards);
     const lines = topCards.map((c, idx) => {
       const cleaned = cleanNotePrefix(c.notes);
-      return `${topCards.length > 1 ? `(${idx + 1}) ` : ''}【${c.title}】\n核心公式/结论：${c.displayText}\n要点解析：${cleaned}`;
+      const source = c.source ? `\n出处：${c.source}` : '';
+      return `${topCards.length > 1 ? `(${idx + 1}) ` : ''}【${c.title}】\n核心公式/结论：${c.displayText}\n要点解析：${cleaned}${source}`;
     });
     sections.push(`一、原理与规范要点：\n${lines.join('\n\n')}`);
   }

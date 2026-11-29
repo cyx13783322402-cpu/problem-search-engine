@@ -232,6 +232,8 @@ export interface SolveResult {
   missingPaths: MissingPathOption[];
   conflictReasons: string[];
   domainErrors: string[];
+  /** 本次实际求解方向的等式，用于展示和复制计算过程。 */
+  selectedExpression?: string;
   steps: string[];
   notes: string;
   /** 强约束：仅当 status === 'computable' 时允许非空，其他所有状态必须为 null */

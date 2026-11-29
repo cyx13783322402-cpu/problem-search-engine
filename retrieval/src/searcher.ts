@@ -104,7 +104,8 @@ export class DualIndexCandidateSearcher implements CandidateSearcher {
     }
 
     if (this.provider.searchFts) {
-      const ftsQuery = [rawTrimmed, ...facts.conceptTerms].join(' ');
+      // 填空线应分隔相邻汉字，单下划线仍保留给 P_avg 等变量。
+      const ftsQuery = [rawTrimmed.replace(/[_＿]{2,}/g, ' '), ...facts.conceptTerms].join(' ');
       const ftsHits = this.provider.searchFts(ftsQuery, Math.max(limit * 8, 40));
       ftsHits.forEach((h, idx) => {
         if (!ftsRankByFormula.has(h.formulaId)) {
@@ -224,11 +225,11 @@ export class DualIndexCandidateSearcher implements CandidateSearcher {
     }
 
     // 复合题（同时含计算问与概念简答问，或纯概念问答/填空选择）时，保底保留高概念匹配的仅查阅知识卡进入前 5 名窗口
+    const hasNoNumericInputs = facts.facts.filter((f) => !f.isTarget && !f.negated && f.numericValue !== undefined).length === 0;
     const hasConceptPrompt =
       /(?:简述|原理|区别|差异|危害|对比|作用|说明|阐述|流程|逻辑|选型|口径|局限|（\s*）|\(\s*\)|正确的有|归类为)/.test(
         facts.normalizedText,
-      );
-    const hasNoNumericInputs = facts.facts.filter((f) => !f.isTarget && !f.negated && f.numericValue !== undefined).length === 0;
+      ) || (hasNoNumericInputs && /为什么|为何|如何|哪(?:一|两|几)?[个种类]|什么|填空|[_＿]{2,}/.test(facts.normalizedText));
     const headSlice = topSlice.slice(0, guardWindow);
     const topRefs = headSlice.filter((c) => revByFormula.get(c.formulaId)?.readOnlyReference);
     const maxTopRefConcept = topRefs.reduce((m, c) => Math.max(m, c.scoreBreakdown.conceptScore), 0);
@@ -242,38 +243,37 @@ export class DualIndexCandidateSearcher implements CandidateSearcher {
           c.scoreBreakdown.conceptScore >= 12,
       );
     const bestOutRef = outRefs[0];
+    const promoteReference = (index: number, reference: Candidate) => {
+      const previous = topSlice.indexOf(reference);
+      if (previous >= 0) topSlice[previous] = topSlice[index]!;
+      topSlice[index] = reference;
+      pinnedIndices.add(index);
+    };
     if (
       guardWindow >= 2 &&
       hasConceptPrompt &&
       bestOutRef &&
       (topRefs.length === 0 || bestOutRef.scoreBreakdown.conceptScore > maxTopRefConcept)
     ) {
-      let replaceIdx = Math.min(guardWindow, topSlice.length) - 1;
       for (let i = Math.min(guardWindow, topSlice.length) - 1; i >= 0; i--) {
-        if (!pinnedIndices.has(i)) {
-          replaceIdx = i;
-          pinnedIndices.add(i);
+        if (!pinnedIndices.has(i) && !revByFormula.get(topSlice[i]!.formulaId)?.readOnlyReference) {
+          promoteReference(i, bestOutRef);
           break;
         }
       }
-      topSlice[replaceIdx] = bestOutRef;
     }
     if (guardWindow >= 3 && hasConceptPrompt && hasNoNumericInputs) {
-      let currentRefCount = topSlice.filter((c) => revByFormula.get(c.formulaId)?.readOnlyReference).length;
+      let currentRefCount = topSlice.slice(0, guardWindow)
+        .filter((c) => c.passedEvidenceGate && revByFormula.get(c.formulaId)?.readOnlyReference).length;
       for (const extraRef of outRefs) {
         if (currentRefCount >= 2) break;
-        if (topSlice.some((c) => c.formulaId === extraRef.formulaId)) continue;
-        let replaceIdx = -1;
+        if (topSlice.slice(0, guardWindow).includes(extraRef)) continue;
         for (let i = Math.min(guardWindow, topSlice.length) - 1; i >= 0; i--) {
           if (!pinnedIndices.has(i) && !revByFormula.get(topSlice[i]!.formulaId)?.readOnlyReference) {
-            replaceIdx = i;
+            promoteReference(i, extraRef);
+            currentRefCount += 1;
             break;
           }
-        }
-        if (replaceIdx >= 0) {
-          topSlice[replaceIdx] = extraRef;
-          pinnedIndices.add(replaceIdx);
-          currentRefCount += 1;
         }
       }
     }
@@ -548,6 +548,15 @@ export class DualIndexCandidateSearcher implements CandidateSearcher {
       contextRatio = matchedKeywordSet.size >= 2 ? 0.6 : 0.2;
     }
 
+    if (
+      rev.formulaId === 'formula-gjb-waveplate-opd' &&
+      /Senarmont|塞纳蒙|消光角|应力双折射/i.test(normPrompt) &&
+      !/I_?11|I_?9|正交光强|波片光程差/i.test(normPrompt)
+    ) {
+      excludedByConflict = true;
+      exclusionReasons.push('题干为塞纳蒙/应力双折射测试，非 GJB 1487 波片正交光强法。');
+    }
+
     const targetScore = Number((bestTargetRatio * this.weights.targetMatch).toFixed(2));
     const conceptScore = Number((conceptRatio * this.weights.conceptMatch).toFixed(2));
     const inputScore = Number((inputRatio * this.weights.inputCoverage).toFixed(2));
@@ -558,6 +567,15 @@ export class DualIndexCandidateSearcher implements CandidateSearcher {
     if (hasFocalCue) {
       if (rev.formulaId === 'formula-laser-far-field-div') domainPriorityBias = 12;
       else if (rev.formulaId === 'formula-laser-diffraction-limit') domainPriorityBias = -15;
+    }
+    if (rev.formulaId === 'ref-gb30863-goggles-guide' && /GB\s*30863|EN\s*207/i.test(normPrompt)) {
+      domainPriorityBias += 8;
+    }
+    if (
+      rev.formulaId === 'ref-uv-laser-hazard' &&
+      !/紫外|\bUV\b|355|266|193|248|308|180|400\s*nm|准分子|角膜炎|白内障/i.test(normPrompt)
+    ) {
+      domainPriorityBias -= 18;
     }
     const genericConceptTerms = new Set([
       '激光',

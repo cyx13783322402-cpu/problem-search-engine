@@ -616,9 +616,9 @@ export const CALC_SCALE_BANK_V2: CalcScaleCase[] = [
     prompt: '某连续激光器输出功率 P = 100 W，光斑直径 d = 2.0 mm，垂直照射塑料材质激光护目镜，按 GB 30863 塑料直径缩比规则求实际辐照度 E 与等效辐照度 E_eq。',
     numericTargets: [
       { label: 'E', expected: 100 / ((Math.PI * Math.pow(2e-3, 2)) / 4) },
-      { label: 'Eeq', expected: (100 / ((Math.PI * Math.pow(2e-3, 2)) / 4)) * Math.pow(2, 1.2233) },
+      { label: 'Eeq', expected: (100 / ((Math.PI * Math.pow(2e-3, 2)) / 4)) / Math.pow(2, 1.2233) },
     ],
-    notes: 'E ≈ 3.183e7 W/m², E_eq ≈ 7.432e7 W/m²',
+    notes: 'E ≈ 3.183e7 W/m², E_eq ≈ 1.363e7 W/m²',
   },
   {
     id: 'I07',

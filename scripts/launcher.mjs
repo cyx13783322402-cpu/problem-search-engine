@@ -23,6 +23,8 @@ const TEST_FILES = [
   'qa/tests/calc_iteration_benchmark.test.ts',
   'qa/tests/calc_scale_v2_benchmark.test.ts',
   'qa/tests/board_focus_benchmark.test.ts',
+  'qa/tests/core_five_topics.test.ts',
+  'test/smoke.test.ts',
 ];
 
 function checkEnvironment() {
@@ -97,7 +99,7 @@ if (mode === 'start') {
 
   console.log('');
   if (res.status === 0) {
-    console.log(`[自检通过] 全部 ${TEST_FILES.length} 套测试套件（44 项回归）运行成功，可放心用于离线测试！`);
+    console.log(`[自检通过] 全部 ${TEST_FILES.length} 套测试套件（46 项回归）运行成功，可放心用于离线测试！`);
     process.exit(0);
   } else {
     console.error('[自检失败] 存在未通过的测试用例，请截图反馈上方日志。');

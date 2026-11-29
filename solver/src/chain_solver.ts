@@ -466,6 +466,7 @@ export class MultiStepChainSolver {
     facts: QueryFacts,
     alreadySolvedTargets: ReadonlySet<string>,
     overrides?: UserOverrides,
+    alreadySolvedFormIds?: ReadonlySet<string>,
   ): MultiStepChainResult[] {
     const hasDeconvContext = facts.facts.some((f) => f.roleHint === 'meas' || f.roleHint === 'sys');
     const hasFocalOrM2Cue = facts.facts.some(
@@ -488,7 +489,11 @@ export class MultiStepChainSolver {
       if ((targetAskCounts.get(t) ?? 0) > 1) return true;
       if (t === 'distance' && (hasFocalOrM2Cue || /瑞利|演化|d\(z\)|NOHD|危害距离|安全距离/i.test(facts.normalizedText))) return true;
       if (t === 'diameter' && /演化|d\(z\)/.test(facts.normalizedText)) return true;
-      if (t === 'irradiance' && /缩比|缩放|等效辐照度/.test(facts.normalizedText)) return true;
+      if (
+        t === 'irradiance' &&
+        /缩比|缩放|等效辐照度/.test(facts.normalizedText) &&
+        !(alreadySolvedFormIds?.has('sf-gs-glass') || alreadySolvedFormIds?.has('sf-gs-plastic'))
+      ) return true;
       if (t === 'fluence' && /刀口|84%|16%|d86\.5|高斯|脉宽|定标/.test(facts.normalizedText)) return true;
       if (t === 'power' && /效率|电光|光光|热|温升/.test(facts.normalizedText)) return true;
       if (t === 'temperature_diff' && /流水|量热|功率计/.test(facts.normalizedText)) return true;
@@ -557,7 +562,8 @@ export class MultiStepChainSolver {
             hasD865 &&
             (rev.formulaId === 'formula-optics-spot-area' ||
               sf.solveFormId === 'sf-fl-ed' ||
-              sf.solveFormId === 'sf-fl-ep-hd')
+              sf.solveFormId === 'sf-fl-ep-hd' ||
+              sf.solveFormId === 'sf-irr-pd')
           ) {
             continue;
           }
@@ -581,17 +587,72 @@ export class MultiStepChainSolver {
           if (sf.solveFormId === 'sf-rm2-to-m2' && !/瑞利长度|z_?R/i.test(workingFacts.normalizedText)) continue;
 
           // 允许仅含 CRDS/双反射/效率/F-P 产生的特定无量纲或折射率量进入中间推导，防止其余普通比值/OD/DOP无意义串联爆炸
+          const allowDimInter =
+            sf.solveFormId === 'sf-crds-r' ||
+            sf.solveFormId.startsWith('sf-dr-i0-f-i2') ||
+            sf.solveFormId === 'sf-fp-f-from-r' ||
+            sf.solveFormId === 'sf-fp-f' ||
+            sf.solveFormId === 'sf-unc-ua' ||
+            sf.solveFormId === 'sf-unc-uc';
           if (targetSlot.kindId === 'dimensionless') {
-            const allowDimInter =
-              sf.solveFormId === 'sf-crds-r' ||
-              sf.solveFormId.startsWith('sf-dr-i0-f-i2') ||
-              sf.solveFormId === 'sf-fp-f-from-r' ||
-              sf.solveFormId === 'sf-fp-f' ||
-              sf.solveFormId === 'sf-unc-ua' ||
-              sf.solveFormId === 'sf-unc-uc';
             if (!isFinalTarget && !allowDimInter) continue;
           }
           if (targetSlot.kindId === 'refractive_index' && !isFinalTarget && rev.formulaId !== 'formula-optics-fresnel-normal') {
+            continue;
+          }
+          if (
+            rev.formulaId === 'formula-laser-gaussian-effective-area' &&
+            !/高斯|d_?86\.5|1\/e\^?2/i.test(workingFacts.normalizedText)
+          ) {
+            continue;
+          }
+          if (
+            rev.formulaId === 'formula-safety-goggle-od-trans' &&
+            !/OD|护目镜|防护镜|光密度|透过率|透射率/i.test(workingFacts.normalizedText)
+          ) {
+            continue;
+          }
+          if (
+            rev.formulaId === 'formula-laser-fp-finesse' &&
+            !/精细度|F-P|标准具|谐振腔|纵模/i.test(workingFacts.normalizedText)
+          ) {
+            continue;
+          }
+          if (
+            rev.formulaId === 'formula-optics-fresnel-normal' &&
+            !/菲涅尔|正入射|界面反射|折射率/i.test(workingFacts.normalizedText)
+          ) {
+            continue;
+          }
+          if (
+            /平行差|分辨力|分辨率/.test(workingFacts.normalizedText) &&
+            !/发散角|束散角|焦面光斑|BPP|M\^?2|M²|瑞利|艾里斑|衍射极限/i.test(workingFacts.normalizedText) &&
+            (rev.formulaId === 'formula-laser-far-field-div' ||
+              rev.formulaId === 'formula-laser-bpp' ||
+              rev.formulaId === 'formula-laser-bpp-from-m2' ||
+              rev.formulaId === 'formula-laser-m2-factor' ||
+              rev.formulaId === 'formula-laser-airy-radius' ||
+              rev.formulaId === 'formula-laser-diffraction-limit' ||
+              rev.formulaId === 'formula-laser-rayleigh' ||
+              rev.formulaId === 'formula-laser-solid-angle' ||
+              rev.formulaId === 'equiv-gaussian-ideal-div' ||
+              rev.formulaId === 'equiv-half-to-full-angle' ||
+              rev.formulaId === 'equiv-full-to-half-angle')
+          ) {
+            continue;
+          }
+          if (rev.formulaId === 'formula-gjb-parallelism' && !/平行差|楔角|自准直|干涉条纹/.test(workingFacts.normalizedText)) continue;
+          if (rev.formulaId === 'formula-gjb-resolution' && !/分辨力|分辨率|分辨率板|平行光管/.test(workingFacts.normalizedText)) continue;
+          if (rev.formulaId === 'formula-gjb-waveplate-opd' && !/波片|相位延迟/.test(workingFacts.normalizedText)) continue;
+          if (rev.formulaId === 'formula-gjb-scattering-loss' && !/散射损耗|积分球|标准样品|标样|硫酸钡|BaSO/i.test(workingFacts.normalizedText)) continue;
+          if (rev.formulaId === 'formula-laser-capacitor-energy' && !/电容|储能|充电电压|μF|uF|mF|nF|pF/i.test(workingFacts.normalizedText)) continue;
+          if (rev.formulaId === 'formula-laser-linear-power-density' && !/线功率密度|W\/cm(?![²2^])|线性外推/i.test(workingFacts.normalizedText)) continue;
+          if (
+            rev.formulaId === 'formula-laser-rayleigh' &&
+            workingFacts.facts.some(
+              (f) => !f.isTarget && !f.negated && f.kindCandidates.includes('m2_factor') && f.canonicalValue !== undefined && Math.abs(f.canonicalValue - 1) > 1e-6,
+            )
+          ) {
             continue;
           }
           // 若存在 M² 或 BPP 推导链路，禁用基于 M²=1 假设的理想 DOF，保证通过真实 M² 算出景深
@@ -693,6 +754,15 @@ export class MultiStepChainSolver {
           ) {
             continue;
           }
+          if (
+            /麻点|划痕|表面疵病/.test(workingFacts.normalizedText) &&
+            !/光斑|束腰|高斯|平顶/.test(workingFacts.normalizedText) &&
+            (rev.formulaId === 'formula-optics-spot-area' ||
+              rev.formulaId === 'equiv-diam-to-radius' ||
+              rev.formulaId === 'equiv-radius-to-diam')
+          ) {
+            continue;
+          }
 
           let derivedRoleHint = targetSlot.objectRole;
           let derivedObjLabel = targetSlot.objectRole;
@@ -708,11 +778,12 @@ export class MultiStepChainSolver {
           } else if (rev.formulaId === 'formula-laser-autocorr-deconv') {
             derivedRoleHint = undefined;
             derivedObjLabel = undefined;
-          } else if (rev.formulaId === 'formula-laser-crds-reflectivity' || rev.formulaId === 'formula-optics-double-reflection') {
-            if (targetSlot.kindId === 'dimensionless') {
-              derivedRoleHint = 'reflect';
-              derivedObjLabel = 'reflect';
-            }
+          } else if (
+            targetSlot.displaySymbol === 'R' &&
+            (rev.formulaId === 'formula-laser-crds-reflectivity' || rev.formulaId === 'formula-optics-double-reflection')
+          ) {
+            derivedRoleHint = 'reflect';
+            derivedObjLabel = 'reflect';
           } else if (rev.formulaId === 'formula-optics-wavefront-surface' && targetSlot.kindId === 'distance') {
             if (/Maréchal|斯特列尔|S_R|RMS/i.test(workingFacts.normalizedText)) {
               derivedRoleHint = 'wavefront_rms';
@@ -750,10 +821,52 @@ export class MultiStepChainSolver {
             continue;
           }
 
-          executedForms.add(formKey);
           const inputFactIds = sr.bindings
             .map((b) => b.sourceFactId)
             .filter((id): id is string => typeof id === 'string');
+
+          // 阻止同量种+同角色往返回环（例如 E_p -> P_avg -> E_p、P_avg -> E -> P、θ -> Ω -> θ）
+          const hasRoundTripCycle = (() => {
+            const seenIds = new Set<string>();
+            const queue = [...inputFactIds];
+            const factById = new Map(workingFacts.facts.map((f) => [f.factId, f]));
+            while (queue.length > 0) {
+              const fid = queue.shift()!;
+              if (seenIds.has(fid)) continue;
+              seenIds.add(fid);
+              const ancStep = stepByProducedFactId.get(fid);
+              if (ancStep) {
+                const ancFact = factById.get(fid);
+                const isExplicitFluenceScaling =
+                  rev.formulaId === 'formula-safety-pulse-goggles' ||
+                  rev.formulaId === 'formula-laser-lidt-pulse-scaling';
+                if (
+                  ancStep.producedKindId === targetSlot.kindId &&
+                  (ancFact?.roleHint ?? '') === (derivedRoleHint ?? '') &&
+                  !isExplicitFluenceScaling
+                ) {
+                  return true;
+                }
+                for (const pId of ancStep.inputFactIds) queue.push(pId);
+              } else {
+                const pf = factById.get(fid);
+                if (
+                  pf &&
+                  !pf.isTarget &&
+                  pf.kindCandidates.includes(targetSlot.kindId) &&
+                  (pf.roleHint ?? '') === (derivedRoleHint ?? '')
+                ) {
+                  return true;
+                }
+              }
+            }
+            return false;
+          })();
+          if (hasRoundTripCycle) {
+            continue;
+          }
+
+          executedForms.add(formKey);
 
           // 计算步骤深度（1 + 所有输入事实的最大祖先深度）
           const maxParentDepth = inputFactIds.reduce(
@@ -769,8 +882,8 @@ export class MultiStepChainSolver {
             revisionId: rev.revisionId,
             solveFormId: sf.solveFormId,
             title: rev.title,
-            displayTex: rev.displayTex,
-            displayText: rev.displayText,
+            displayTex: sr.selectedExpression ? '' : rev.displayTex,
+            displayText: sr.selectedExpression ?? rev.displayText,
             producedKindId: targetSlot.kindId,
             producedSymbol: targetSlot.displaySymbol,
             producedValue: sr.numericResult.rawValue,
@@ -784,13 +897,24 @@ export class MultiStepChainSolver {
           stepByProducedFactId.set(producedFactId, stepRecord);
           depthByFactId.set(producedFactId, stepDepth);
 
-          if (isFinalTarget && stepDepth >= 2) {
+          const allowCompanionSingleStep =
+            stepDepth === 1 &&
+            alreadySolvedFormIds !== undefined &&
+            !alreadySolvedFormIds.has(sf.solveFormId) &&
+            (!alreadySolvedTargets.has(targetSlot.kindId) ||
+              ((targetAskCounts.get(targetSlot.kindId) ?? 0) > 1 &&
+                ((sf.solveFormId === 'sf-pp-peak' && /峰值功率|P_?peak|P_?p\b/i.test(facts.normalizedText)) ||
+                  (sf.solveFormId === 'sf-pp-avg' && /平均功率|P_?avg/i.test(facts.normalizedText)))));
+
+          if (isFinalTarget && (stepDepth >= 2 || allowCompanionSingleStep)) {
             const list = targetCandidates.get(targetSlot.kindId) ?? [];
             list.push(stepRecord);
             targetCandidates.set(targetSlot.kindId, list);
           }
 
-          if (isAllowedIntermediate && !existingSignatures.has(sig) && round < MAX_CHAIN_DEPTH) {
+          const canFeedForward =
+            isAllowedIntermediate && (targetSlot.kindId !== 'dimensionless' || allowDimInter);
+          if (canFeedForward && !existingSignatures.has(sig) && round < MAX_CHAIN_DEPTH) {
             existingSignatures.add(sig);
             newlyAddedFacts.push({
               factId: producedFactId,

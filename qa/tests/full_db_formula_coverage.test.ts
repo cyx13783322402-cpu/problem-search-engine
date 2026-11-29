@@ -1,10 +1,10 @@
 /**
  * 全库公式覆盖端到端回归测试：
- * 1. 验证课程种子包 111 条词条（73 条可计算公式 + 38 条只读参考卡片）完整装载。
- * 2. 遍历全部 72 条可计算代数公式的完整自然语言例题，验证 解析 -> 检索(Top-10) -> 求解 相对误差 <= 2%。
+ * 1. 验证课程种子包 128 条词条（80 条可计算公式 + 48 条只读参考卡片）完整装载。
+ * 2. 遍历全部 79 条可计算代数公式的完整自然语言例题，验证 解析 -> 检索(Top-10) -> 求解 相对误差 <= 2%。
  * 3. 验证多点表格拟合公式 formula-laser-lidt-linear 最小二乘回归精度。
- * 4. 验证全部 38 条 readOnlyReference 参考知识卡在 Top-5 检索中的 100% 召回率。
- * 5. 验证新增 12 条公式的副求解分支（等反射率腔镜、透射波前、塑料直径缩比、sech² 脉冲等）。
+ * 4. 验证全部 48 条 readOnlyReference 参考知识卡在 Top-5 检索中的 100% 召回率。
+ * 5. 验证新增公式的多求解路径分支（等反射率腔镜、透射波前、平行差、波片光程差、电容储能等）。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,16 +32,16 @@ function buildEngine() {
   return { pack, store, parser, searcher, solver };
 }
 
-test('全库规模与结构检查：112 条公式与知识卡（74 可计算 + 38 只读参考）', () => {
+test('全库规模与结构检查：128 条公式与知识卡（80 可计算 + 48 只读参考）', () => {
   const { pack } = buildEngine();
-  assert.equal(pack.formulas.length, 112, `期望 112 条词条，实际 ${pack.formulas.length}`);
+  assert.equal(pack.formulas.length, 128, `期望 128 条词条，实际 ${pack.formulas.length}`);
   const calculableCount = pack.revisions.filter((r) => !r.readOnlyReference).length;
   const refCount = pack.revisions.filter((r) => r.readOnlyReference).length;
-  assert.equal(calculableCount, 74, `期望 74 条可计算公式，实际 ${calculableCount}`);
-  assert.equal(refCount, 38, `期望 38 条只读参考卡，实际 ${refCount}`);
+  assert.equal(calculableCount, 80, `期望 80 条可计算公式，实际 ${calculableCount}`);
+  assert.equal(refCount, 48, `期望 48 条只读参考卡，实际 ${refCount}`);
 });
 
-test('全库 73 条可计算代数公式自然语言端到端 100% 求解通过（误差 <= 2%）', () => {
+test('全库 79 条可计算代数公式自然语言端到端 100% 求解通过（误差 <= 2%）', () => {
   const { pack, parser, searcher, solver } = buildEngine();
   const failures: string[] = [];
   let checked = 0;
@@ -75,7 +75,7 @@ test('全库 73 条可计算代数公式自然语言端到端 100% 求解通过�
     }
   }
 
-  assert.equal(checked, 73, `应覆盖 73 条代数公式，实际检查 ${checked} 条`);
+  assert.equal(checked, 79, `应覆盖 79 条代数公式，实际检查 ${checked} 条`);
   assert.deepEqual(failures, [], `存在端到端失败公式:\n${failures.join('\n')}`);
 });
 
@@ -94,7 +94,7 @@ test('多点拟合公式 formula-laser-lidt-linear 最小二乘回归精度检�
   }
 });
 
-test('全部 38 条只读参考知识卡 Top-5 召回率 100%', () => {
+test('全部 48 条只读参考知识卡 Top-5 召回率 100%', () => {
   const { pack, parser, searcher } = buildEngine();
   const misses: string[] = [];
   let refCount = 0;
@@ -110,7 +110,7 @@ test('全部 38 条只读参考知识卡 Top-5 召回率 100%', () => {
     }
   }
 
-  assert.equal(refCount, 38);
+  assert.equal(refCount, 48);
   assert.deepEqual(misses, [], `存在未召回参考知识卡:\n${misses.join('\n')}`);
 });
 

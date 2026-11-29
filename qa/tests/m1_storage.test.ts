@@ -49,19 +49,24 @@ test('M1 草稿隔离、发布原子切换、归档与恢复事务', () => {
     // 1. 从已发布公式“牛顿第二定律”创建草稿并修改标题与槽位
     const draft = store.createDraftFromPublished('formula-mech-newton2');
     assert.ok(draft !== null);
-    draft.title = '牛顿第二定律（草稿新版）';
+    draft.title = '牛顿第二定律（草稿隔离标识_UNPUBLISHED_DRAFT_99）';
     store.saveDraft(draft);
 
     // 未发布前：已发布检索列表依然是旧标题，且 FTS/精确索引仍为旧版
     const beforePub = store.listPublishedRevisions().find((r) => r.formulaId === 'formula-mech-newton2');
     assert.equal(beforePub?.title, '牛顿第二定律');
-    const draftSearch = store.searchFts('草稿新版');
+    const draftSearch = store.searchFts('UNPUBLISHED_DRAFT_99');
+    assert.equal(
+      draftSearch.some((h) => h.formulaId === 'formula-mech-newton2'),
+      false,
+      '未发布的草稿绝不能进入考试检索结果',
+    );
     assert.equal(draftSearch.length, 0, '未发布的草稿绝不能进入考试检索结果');
 
     // 2. 发布草稿后一次切换
     store.publishRevision('formula-mech-newton2', draft.revisionId);
     const afterPub = store.listPublishedRevisions().find((r) => r.formulaId === 'formula-mech-newton2');
-    assert.equal(afterPub?.title, '牛顿第二定律（草稿新版）');
+    assert.equal(afterPub?.title, '牛顿第二定律（草稿隔离标识_UNPUBLISHED_DRAFT_99）');
 
     // 3. 归档后立即从已发布视图和检索中消失
     store.archiveFormula('formula-mech-newton2');

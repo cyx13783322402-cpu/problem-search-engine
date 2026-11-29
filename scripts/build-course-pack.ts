@@ -22,6 +22,7 @@ import type {
 } from '../contracts/src/models.ts';
 import { FORMULA_STATUS, SEMANTIC_CATEGORY, EXAMPLE_KIND } from '../contracts/src/models.ts';
 import { computeFormulaPackChecksum } from '../storage/src/formula_store.ts';
+import { applyCoursePackV128Updates } from './course_pack_v128_updates.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_PATH = resolve(__dirname, '..', 'content', 'seeds', 'laser_course_pack.v1.json');
@@ -5804,6 +5805,13 @@ for (const ref of referenceEntries) {
   addEntry(ref);
 }
 
+const upgradedV128 = applyCoursePackV128Updates({
+  quantityKinds,
+  units,
+  formulas,
+  revisions,
+});
+
 const basePack: Omit<FormulaPack, 'checksum'> = {
   packFormatVersion: '1.0',
   packId: 'pack-laser-course-v1',
@@ -5811,12 +5819,12 @@ const basePack: Omit<FormulaPack, 'checksum'> = {
   dictionaryVersion: '1.0.0',
   constantsVersion: '2026.11-bipm-gb',
   createdAt: NOW,
-  quantityKinds,
+  quantityKinds: upgradedV128.quantityKinds,
   aliases,
-  units,
+  units: upgradedV128.units,
   constants,
-  formulas,
-  revisions,
+  formulas: upgradedV128.formulas,
+  revisions: upgradedV128.revisions,
 };
 
 const checksum = computeFormulaPackChecksum(basePack);

@@ -83,8 +83,8 @@ function main(): void {
     readFileSync(resolve(ROOT_DIR, 'content/seeds/laser_course_pack.v1.json'), 'utf8'),
   ) as { formulas?: unknown[] };
   const formulaCount = Array.isArray(seedPackRaw.formulas) ? seedPackRaw.formulas.length : 0;
-  if (formulaCount !== 111) {
-    throw new Error(`课程种子包条目数异常：期望 111 条，实际 ${formulaCount} 条，请先重建课程包。`);
+  if (formulaCount !== 128) {
+    throw new Error(`课程种子包条目数异常：期望 128 条，实际 ${formulaCount} 条，请先重建课程包。`);
   }
 
   // 校验 Windows PowerShell 自检引导脚本必须含 UTF-8 BOM（兼容 Windows PowerShell 5.1）

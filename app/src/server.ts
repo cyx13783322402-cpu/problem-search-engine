@@ -20,7 +20,11 @@ import {
 } from '../../solver/src/general_solver.ts';
 import { MAX_CHAIN_DEPTH, MultiStepChainSolver } from '../../solver/src/chain_solver.ts';
 import { fitLidtLinearLeastSquares, type LidtDataPoint } from '../../solver/src/lidt_fitter.ts';
-import { evaluateScratchRating, type ScratchEvaluationInput } from '../../solver/src/scratch_evaluator.ts';
+import {
+  autoEvaluateSurfaceDefects,
+  evaluateScratchRating,
+  type ScratchEvaluationInput,
+} from '../../solver/src/scratch_evaluator.ts';
 import { solveOpticsFrequency, type OpticsSolveInput } from '../../solver/src/optics_demo_solver.ts';
 import {
   autoEvaluateDataSeries,
@@ -29,7 +33,9 @@ import {
   evaluateMetrologyUncertainty,
   fitM2Hyperbola,
 } from '../../solver/src/stats_tools.ts';
-import { generateShortAnswer } from '../../solver/src/short_answer_generator.ts';
+import { generateShortAnswer, type ShortAnswerRefInput } from '../../solver/src/short_answer_generator.ts';
+import { UnitRegistry } from '../../solver/src/units.ts';
+import { evaluateCourseWorksheet } from '../../solver/src/course_worksheets.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, '..', 'public');
@@ -237,12 +243,14 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
         const overrides = payload.overrides;
         const limit = typeof payload.limit === 'number' ? payload.limit : 5;
 
-        const { parser, searcher, solver, chainSolver } = getPackRuntime();
+        const { units, parser, searcher, solver, chainSolver } = getPackRuntime();
         const queryFacts = parser.parse(text, overrides);
+        const unitRegistry = new UnitRegistry(units);
+        const courseWorksheet = evaluateCourseWorksheet(queryFacts, unitRegistry);
         const allCandidates = searcher.search(
           queryFacts,
           payload.subject ? { subject: payload.subject } : undefined,
-          20,
+          payload.includeShortAnswer ? 60 : 20,
         );
 
         const activeCandidates = allCandidates
@@ -254,7 +262,7 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
           .slice(0, limit);
 
         const hasReliableMatch = activeCandidates.length > 0 || text.trim().length === 0;
-        const displayCandidates = hasReliableMatch ? activeCandidates : lowEvidenceCandidates;
+        const displayCandidates = courseWorksheet ? [] : hasReliableMatch ? activeCandidates : lowEvidenceCandidates;
 
         const rawResults = displayCandidates.map((cand) => {
           const rev = store.getRevision(cand.revisionId)!;
@@ -282,8 +290,10 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
 
         // 对单步尚未算出的目标量执行受限深度的多步自动链式推导
         const solvedTargetKinds = new Set<string>();
+        const solvedFormIds = new Set<string>();
         for (const r of results) {
           if (r.solveResult.status === SOLVE_STATUS.COMPUTABLE && r.solveResult.solveFormId) {
+            solvedFormIds.add(r.solveResult.solveFormId);
             const sf = r.revision.solveForms.find((s) => s.solveFormId === r.solveResult.solveFormId);
             const targetSlot = sf ? r.revision.slots.find((sl) => sl.slotId === sf.targetSlotId) : undefined;
             if (targetSlot) {
@@ -291,42 +301,78 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
             }
           }
         }
-        const chainResults = chainSolver.solveChains(queryFacts, solvedTargetKinds, overrides);
+        const chainResults = courseWorksheet ? [] : chainSolver.solveChains(queryFacts, solvedTargetKinds, overrides, solvedFormIds);
 
         // P3 自动实验数据统计派发
         const cavFact = queryFacts.facts.find((f) => !f.isTarget && f.kindCandidates.includes('distance'));
+        const wavelengths = new Set(queryFacts.facts.filter(
+          (f) => !f.isTarget && !f.negated && f.kindCandidates.includes('wavelength') && f.canonicalUnitId === 'm',
+        ).map((f) => f.canonicalValue));
         const powerFacts = queryFacts.facts
           .filter(
             (f) =>
               !f.isTarget &&
+              !f.negated &&
               f.numericValue !== undefined &&
-              (f.kindCandidates.includes('power') || f.roleHint === 'ub' || f.roleHint === 'std'),
+              (f.kindCandidates.includes('power') || f.roleHint === 'ub' || f.roleHint === 'std' || f.roleHint === 'k_cov'),
           )
           .map((f) => ({
             value: f.canonicalValue ?? f.numericValue!,
             roleHint: f.roleHint,
             symbolHint: f.symbolHint,
           }));
-        const statsResults =
-          queryFacts.dataSeries && queryFacts.dataSeries.length > 0
-            ? autoEvaluateDataSeries(queryFacts.dataSeries, queryFacts.normalizedText, powerFacts, cavFact?.canonicalValue)
-            : [];
+        const statsResults = courseWorksheet ? [courseWorksheet] : [
+          ...(queryFacts.dataSeries && queryFacts.dataSeries.length > 0
+            ? autoEvaluateDataSeries(
+                queryFacts.dataSeries, queryFacts.normalizedText, powerFacts, cavFact?.canonicalValue,
+                wavelengths.size === 1 ? wavelengths.values().next().value : undefined,
+                unitRegistry,
+              )
+            : []),
+          ...[autoEvaluateSurfaceDefects(queryFacts.normalizedText)].filter((x) => x !== null),
+        ];
 
         let shortAnswer = null;
         if (payload.includeShortAnswer) {
-          const refCards = results
-            .filter((r) => r.revision.readOnlyReference)
-            .map((r) => ({
-              title: r.revision.title,
-              displayText: r.revision.displayText,
-              notes: r.revision.notes,
-            }));
+          const refCards: ShortAnswerRefInput[] = [];
+          const seenRefIds = new Set<string>();
+          for (const r of results) {
+            if (r.revision.readOnlyReference && !seenRefIds.has(r.revision.formulaId)) {
+              seenRefIds.add(r.revision.formulaId);
+              refCards.push({
+                title: r.revision.title,
+                displayText: r.revision.displayText,
+                notes: r.revision.notes,
+                source: r.revision.source,
+              });
+            }
+          }
+          // 复合计算+简答或跨章综合简答大题中，从已过门槛的候选中补足排名前列的高相关参考知识卡（最多 4 张）
+          if (!courseWorksheet && refCards.length < 4) {
+            for (const cand of allCandidates) {
+              if (!cand.passedEvidenceGate || cand.excludedByConflict) continue;
+              if (seenRefIds.has(cand.formulaId)) continue;
+              if (cand.scoreBreakdown.conceptScore < 12 || cand.score < 24) continue;
+              const rev = store.getRevision(cand.revisionId);
+              if (!rev || !rev.readOnlyReference) continue;
+              seenRefIds.add(rev.formulaId);
+              refCards.push({
+                title: rev.title,
+                displayText: rev.displayText,
+                notes: rev.notes,
+                source: rev.source,
+              });
+              if (refCards.length >= 4) break;
+            }
+          }
           const summaries: string[] = [];
           for (const r of results) {
-            if (r.solveResult.status === SOLVE_STATUS.COMPUTABLE && r.solveResult.numericResult) {
-              summaries.push(
-                `${r.revision.title}：${r.solveResult.targetSymbol ?? ''} ≈ ${r.solveResult.numericResult.formattedValue} ${r.solveResult.numericResult.unitSymbol}`,
-              );
+            for (const solved of [r.solveResult, ...(r.solveResult.additionalResults ?? [])]) {
+              if (solved.status === SOLVE_STATUS.COMPUTABLE && solved.numericResult) {
+                summaries.push(
+                  `${r.revision.title}：${solved.targetSymbol ?? ''} ≈ ${solved.numericResult.formattedValue} ${solved.numericResult.unitSymbol}`,
+                );
+              }
             }
           }
           for (const ch of chainResults) {
@@ -408,16 +454,18 @@ export async function startAppServer(options: AppServerOptions = {}): Promise<Ru
         const { parser, searcher, solver } = getPackRuntime();
         const queryFacts = parser.parse(text);
         const cands = searcher.search(queryFacts, undefined, 5);
-        const refCards: Array<{ title: string; displayText: string; notes: string }> = [];
+        const refCards: ShortAnswerRefInput[] = [];
         const summaries: string[] = [];
         for (const c of cands) {
           const rev = store.getRevision(c.revisionId)!;
           if (rev.readOnlyReference) {
-            refCards.push({ title: rev.title, displayText: rev.displayText, notes: rev.notes });
+            refCards.push({ title: rev.title, displayText: rev.displayText, notes: rev.notes, source: rev.source });
           } else {
             const sr = solver.solve(c, rev, queryFacts);
-            if (sr.status === SOLVE_STATUS.COMPUTABLE && sr.numericResult) {
-              summaries.push(`${rev.title}：${sr.targetSymbol ?? ''} ≈ ${sr.numericResult.formattedValue} ${sr.numericResult.unitSymbol}`);
+            for (const solved of [sr, ...(sr.additionalResults ?? [])]) {
+              if (solved.status === SOLVE_STATUS.COMPUTABLE && solved.numericResult) {
+                summaries.push(`${rev.title}：${solved.targetSymbol ?? ''} ≈ ${solved.numericResult.formattedValue} ${solved.numericResult.unitSymbol}`);
+              }
             }
           }
         }

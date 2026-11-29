@@ -22,8 +22,9 @@ const TARGET_PHRASE_MAP: Array<{ pattern: RegExp; kindId: string; label: string 
   { pattern: /(?:单位(?:长度|厚度|行程)光程差|δ\s*\/\s*[ld]|应力双折射)/, kindId: 'birefringence_per_len', label: '单位长度光程差 δ/l' },
   { pattern: /(?:光程差)/, kindId: 'optical_path_diff', label: '光程差 δ' },
   { pattern: /(?:光密度|\bOD\b|护目镜)/, kindId: 'dimensionless', label: 'OD值' },
-  { pattern: /(?:等效辐照度|功率密度|辐照度)/, kindId: 'irradiance', label: '辐照度' },
-  { pattern: /(?:布儒斯特角|闪耀角|利特罗角|Littrow角|指向漂移角|远场指向漂移|指向稳定性|衍射极限|发散全角|发散半角|发散角|束散角|Θ)/i, kindId: 'angle', label: '发散角/布儒斯特角/闪耀角' },
+  { pattern: /(?:线功率密度)/, kindId: 'linear_power_density', label: '线功率密度' },
+  { pattern: /(?:等效辐照度|(?<!线)功率密度|辐照度)/, kindId: 'irradiance', label: '辐照度' },
+  { pattern: /(?:布儒斯特角|闪耀角|利特罗角|Littrow角|平行差|楔角|分辨力|分辨率|相位延迟|指向漂移角|远场指向漂移|指向稳定性|衍射极限|发散全角|发散半角|发散角|束散角|Θ)/i, kindId: 'angle', label: '发散角/布儒斯特角/闪耀角/平行差/分辨力' },
   { pattern: /(?:远场立体角|立体角)/, kindId: 'solid_angle', label: '立体角' },
   { pattern: /(?:有效光斑面积|有效面积|光斑面积|横截面积|面积)/, kindId: 'area', label: '面积' },
   { pattern: /(?:艾里斑直径|等效圆?直径|聚焦光斑直径|焦斑直径|聚焦光斑|准直入射直径|入射直径|演化光束直径|光束直径|束腰直径|光斑直径|直径\s*d[0f]?(?![a-zA-Z0-9])|d\(z\)|束宽)/i, kindId: 'diameter', label: '直径/等效直径' },
@@ -33,12 +34,12 @@ const TARGET_PHRASE_MAP: Array<{ pattern: RegExp; kindId: string; label: string 
   { pattern: /(?:光束参数乘积|\bBPP\b)/i, kindId: 'bpp', label: 'BPP' },
   { pattern: /(?:介质折射率|窗口.*折射率|折射率)/, kindId: 'refractive_index', label: '折射率' },
   { pattern: /(?:β\s*因子|倍率因子|衍射极限倍率)/, kindId: 'dimensionless', label: 'β因子' },
-  { pattern: /(?:精细度|单片反射率|菲涅尔反射率|腔镜反射率|平均反射率|反射率|透射率|透过率|不均匀性|相对示值误差|示值误差|非线性度|非线性误差|脉冲时间对比度|时间对比度|(?:光束)?传输因子|K\s*因子|消光比|\bPER\b|\bBQ\b|偏振度|\bDOP\b|斯特列尔比|\bS_R\b|桶中功率|\bPIB\b|占空比|电[- ]?光.*效率|光[- ]?光.*效率|转换效率|不稳定度|功率稳定度|合成(?:标准)?不确定度|扩展不确定度|A类(?:标准)?不确定度|相对不确定度|吸收(?:与|和)?散射(?:总)?损耗|单界面损耗|菲涅尔损耗|吸收损耗|总损耗|sinθ₂|sin)/, kindId: 'dimensionless', label: '无量纲比值' },
-  { pattern: /(?:峰值功率|平均功率|输出功率|电功率|激光功率|功率)/, kindId: 'power', label: '功率' },
-  { pattern: /(?:单光子能量|光子能量|单脉冲能量|脉冲能量|激光总能量|激光能量|动能|总能量)/, kindId: 'energy', label: '能量' },
+  { pattern: /(?:精细度|单片反射率|菲涅尔反射率|腔镜反射率|平均反射率|反射率|透射率|透过率|散射损耗|不均匀性|相对示值误差|示值误差|非线性度|非线性误差|脉冲时间对比度|时间对比度|(?:光束)?传输因子|K\s*因子|消光比|\bPER\b|\bBQ\b|偏振度|\bDOP\b|斯特列尔比|\bS_R\b|桶中功率|\bPIB\b|占空比|电[- ]?光.*效率|光[- ]?光.*效率|转换效率|不稳定度|功率稳定度|合成(?:标准)?不确定度|扩展不确定度|A类(?:标准)?不确定度|相对不确定度|吸收(?:与|和)?散射(?:总)?损耗|单界面损耗|菲涅尔损耗|吸收损耗|总损耗|sinθ₂|sin)/, kindId: 'dimensionless', label: '无量纲比值' },
+  { pattern: /(?:峰值功率|平均功率|输出功率|电功率|激光功率|功率)(?!密度)/, kindId: 'power', label: '功率' },
+  { pattern: /(?:单光子能量|光子能量|单脉冲能量|脉冲能量|电容储能|单次.*储能|储能|激光总能量|激光能量|动能|总能量)/, kindId: 'energy', label: '能量' },
   { pattern: /(?:真空波长|介质波长|波长|λ)/, kindId: 'wavelength', label: '波长' },
   { pattern: /(?:光子寿命|实际脉宽|真实脉宽|去卷积.*(?:时间|脉宽)|衰荡时间|往返飞行时间|飞行时间|目标脉宽|脉宽|脉冲宽度)/, kindId: 'time', label: '时间/脉宽' },
-  { pattern: /(?:标称眼危害距离|眼危害距离|安全距离|\bNOHD\b|瑞利长度|焦深|谐振腔腔长|腔长|反射波前误差|透射波前误差|波前误差|表面面形误差|面形误差|光栅常数|光栅周期|刻线间距|光斑质心(?:允许)?(?:偏移|漂移)|质心(?:允许)?(?:偏移|漂移)|允许偏移|探测距离|测距距离|轴向距离|实像像距|像距|物距|位移|路程|距离)/, kindId: 'distance', label: '距离/长度' },
+  { pattern: /(?:标称眼危害距离|眼危害距离|安全距离|\bNOHD\b|瑞利长度|焦深|谐振腔腔长|腔长|反射波前误差|透射波前误差|波前误差|表面面形误差|面形误差|光栅常数|光栅周期|刻线间距|光斑质心(?:允许)?(?:偏移|漂移)|质心(?:允许)?(?:偏移|漂移)|允许偏移|像点(?:最大)?(?:允许)?间距|像间距|间距|探测距离|测距距离|轴向距离|实像像距|像距|物距|位移|路程|距离)/, kindId: 'distance', label: '距离/长度' },
   { pattern: /(?:冷却水质量流量|冷却水流量|质量流量|水流量)/, kindId: 'mass_flow', label: '质量流量' },
   { pattern: /(?:温升)/, kindId: 'temperature_diff', label: '温升' },
   { pattern: /(?:相速度|相对速度|速度)/, kindId: 'speed', label: '速度' },
@@ -80,6 +81,10 @@ const SORTED_UNIT_TOKENS = [
   'W/cm2',
   'W/m^2',
   'W/m²',
+  'kW/cm',
+  'W/cm',
+  'W/mm',
+  'W/m',
   'mJ/cm^2',
   'mJ/cm²',
   'mJ/cm2',
@@ -130,6 +135,8 @@ const SORTED_UNIT_TOKENS = [
   'μrad',
   'urad',
   'rad',
+  'arcmin',
+  'arcsec',
   'deg',
   'THz',
   'GHz',
@@ -164,6 +171,16 @@ const SORTED_UNIT_TOKENS = [
   'V',
   'mA',
   'A',
+  'mF',
+  'μF',
+  'uF',
+  'nF',
+  'pF',
+  '微法',
+  '毫法',
+  '纳法',
+  '皮法',
+  '法拉',
   'km',
   'cm',
   'mm',
@@ -192,6 +209,10 @@ const SORTED_UNIT_TOKENS = [
   'K',
   '%',
   '°',
+  '″',
+  '′',
+  '角秒',
+  '角分',
   '平方厘米',
   '平方毫米',
   '毫弧度',
@@ -252,6 +273,7 @@ const CONTEXT_CONCEPT_TERMS = [
   'M²',
   '亮度',
   '功率密度',
+  '线功率密度',
   '辐照度',
   '能量密度',
   '护目镜',
@@ -443,13 +465,29 @@ const CONTEXT_CONCEPT_TERMS = [
   '帧频',
   '探测距离',
   '飞行时间',
+  '平行差',
+  '干涉条纹法',
+  '自准直仪法',
+  '分辨力',
+  '分辨率板',
+  '波片光程差',
+  '相位延迟',
+  '散射损耗',
+  '电容储能',
+  'EN 207',
+  'GB 30863',
+  '同轴照明',
+  '环形照明',
+  '滤光片',
 ];
 
 const SYNONYM_CONCEPT_EXPANSIONS: Array<{ pattern: RegExp; addTerms: string[] }> = [
   { pattern: /JGS1|7980|7979|熔融石英|BK7|\bK9\b|\bSiC\b|单晶硅|镜片材料|基底/, addTerms: ['熔融石英', 'JGS1', '镜片材料', 'BK7', 'SiC'] },
   { pattern: /抛光|研磨|钝化|增透膜|反射膜|扫描电镜|\bSEM\b|质谱仪|拉曼光谱仪|原子力显微镜|\bAFM\b/i, addTerms: ['抛光', '镀膜', '扫描电镜', '质谱仪', '拉曼光谱仪', '原子力显微镜'] },
   { pattern: /Nd:|KBBF|LBO|BBO|CLBO|BiBO|KDP|KTP|RTP|LiNbO3|钕玻璃|808\s*nm|全固态|增益介质|非线性晶体/i, addTerms: ['增益介质', '非线性晶体', 'Nd:YVO4', 'LBO', 'BBO', '全固态集成'] },
-  { pattern: /SESAM|锁模|弛豫时间|调制深度|非饱和损耗|饱和通量/i, addTerms: ['SESAM', '锁模', '调制深度', '弛豫时间'] },
+  { pattern: /SESAM|可饱和吸收|锁模|泵浦[- ]?探测|恢复时间|弛豫时间|调制深度|非饱和损耗|饱和通量/i, addTerms: ['SESAM', '可饱和吸收体', '锁模', '泵浦-探测', '调制深度', '弛豫时间'] },
+  { pattern: /基频光|倍频光|延迟反射镜|自相关仪/, addTerms: ['自相关仪', '脉宽', '分光镜', '延迟反射镜', '倍频光', '基频光', 'SPIDER', 'FROG'] },
+  { pattern: /四象限(?:探测器|仪)|1\/e(?:\^?2|²)/i, addTerms: ['光束质量', '光斑测量', '四象限探测器', '86.5%', '63.2%'] },
   { pattern: /中心偏|平行差|磁光隔离器|光学元件.*指标|系统指标/, addTerms: ['中心偏', '平行差', '磁光隔离器', '分辨力'] },
   { pattern: /波长计|光谱仪|迈克尔逊|拍频外差|拍频|外差/i, addTerms: ['波长计', '光谱仪', '迈克尔逊干涉仪', '拍频外差', 'F-P干涉仪'] },
   { pattern: /50\s*[Ω欧]|频谱仪|相位噪声|SPIDER/i, addTerms: ['示波器', '频谱仪', '相位噪声', '光电探测器', 'SPIDER'] },
@@ -467,7 +505,11 @@ const SYNONYM_CONCEPT_EXPANSIONS: Array<{ pattern: RegExp; addTerms: string[] }>
   { pattern: /纵模间距|模间隔|纵模间隔|自由光谱/, addTerms: ['自由光谱区', 'FSR', '纵模间隔'] },
   { pattern: /高宽比|长宽比|表面瑕疵|表面缺陷/, addTerms: ['表面疵病', '等效直径', '表面质量'] },
   { pattern: /中频波纹|波纹度|中频误差/, addTerms: ['功率谱密度', 'PSD', 'GRMS'] },
-  { pattern: /四分之一波片|1\/4波片|Senarmont|读数偏光仪/i, addTerms: ['四分之一波片法', '读数偏光仪', '测试应力'] },
+  { pattern: /四分之一波片|1\/4波片|Senarmont|塞纳蒙|读数偏光仪|残余应力|内部应力|夹持变形/i, addTerms: ['四分之一波片法', '读数偏光仪', '测试应力', '应力仪', '应力双折射', '残余应力', '塞纳蒙'] },
+  { pattern: /光陷阱|光阱|开口面积|开口比例/, addTerms: ['积分球', '光阱', '光陷阱', '散射', '透射比'] },
+  { pattern: /分光光度计|氘灯|氢灯|钨灯|卤素灯|硅光电池/, addTerms: ['分光光度计', '光源部分', '分光系统', '光度计部分', '硅光电池'] },
+  { pattern: /膜层强度|摩擦头|擦拭|荧光探测/, addTerms: ['膜层强度', '激光损伤', '在线探测', 'GJB 1487'] },
+  { pattern: /均方根不稳定度|峰峰值不稳定度|3[~-]4\s*小时/, addTerms: ['远场光束质量', 'RMS', 'SP', '功率稳定度', '3~4小时'] },
   { pattern: /水冷功率计|流水功率计|水流吸收|比热容|吸热温升/, addTerms: ['流水式功率计', '量热计', '高能激光能量计'] },
   { pattern: /聚焦斑|焦斑|聚焦光斑/, addTerms: ['聚焦光斑', '焦斑直径'] },
   { pattern: /电光转换|光光转换|电光效率|光光效率|斜效率/, addTerms: ['转换效率', '电光效率', 'GB/T 15175'] },
@@ -476,6 +518,7 @@ const SYNONYM_CONCEPT_EXPANSIONS: Array<{ pattern: RegExp; addTerms: string[] }>
   { pattern: /V-W|二次反射|双镜/, addTerms: ['双反射', '二次反射法', '反射率测量'] },
   { pattern: /粗糙度|高频误差|Ra|Rq/, addTerms: ['表面质量高频', 'Ra', 'Rq', '高频评价参数'] },
   { pattern: /安全等级|分类|Class\s*[1234]|3B|3R|护目镜|防护镜|可见光与近红外|1400\s*nm|10\.6\s*[μu]m|CO2/i, addTerms: ['安全分级', 'GB/T 7247.1', '护目镜'] },
+  { pattern: /职业(?:安全)?防护|1[~-]4\s*类|激光安全[^\n，。]{0,6}(?:分类|划分|分级)/i, addTerms: ['安全分级', '激光安全', '职业防护', '防护措施', 'GB/T 7247.1'] },
   { pattern: /布儒斯特|偏振反射/, addTerms: ['布儒斯特角', '斯涅尔', '菲涅耳反射率'] },
   { pattern: /Nomarski|微分干涉|相衬显微镜|在线监测|损伤识别/i, addTerms: ['激光损伤', '1-on-1', 'S-on-1', '在线显微镜', 'Nomarski显微镜', '永久性形貌'] },
   { pattern: /量热计|三级量值|千瓦.*万瓦|探测体制/i, addTerms: ['高能激光能量计', '被动吸收', '主动冷却', '水流直接吸收', '三级量值传递'] },
@@ -517,6 +560,7 @@ export function normalizePromptText(raw: string): string {
       .replace(/₉/g, '9');
 
   return mapSub(raw)
+    .replace(/\*\*([^*\r\n]+)\*\*/g, '$1')
     .replace(/\u3000/g, ' ')
     .replace(/[（]/g, '(')
     .replace(/[）]/g, ')')
@@ -531,11 +575,13 @@ export function normalizePromptText(raw: string): string {
     .replace(/\b(cm|mm|m)[²2]\b/g, '$1^2')
     .replace(/W\/\(cm2·sr\)/g, 'W/(cm^2·sr)')
     .replace(/W\/\(m2·sr\)/g, 'W/(m^2·sr)')
-    .replace(/\\text\{([^}]*)\}/g, '$1')
+    .replace(/\\(?:text|mathrm)\{([^}]*)\}/g, '$1')
+    .replace(/\\rm\b\s*/g, '')
     .replace(/\\mu\s*m/g, 'μm')
     .replace(/\\[,;:\s]+/g, ' ')
     .replace(/\^\{\\circ\}|\\circ/g, '°')
     .replace(/\\lambda/g, 'λ')
+    .replace(/\\Theta/g, 'Θ')
     .replace(/\\theta/g, 'θ')
     .replace(/\\omega/g, 'ω')
     .replace(/\\gamma/g, 'γ')
@@ -543,6 +589,33 @@ export function normalizePromptText(raw: string): string {
     .replace(/\$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function readCourseTableRows(raw: string, beamFit: boolean, units: UnitRegistry): DataSeriesFact[] {
+  const series: DataSeriesFact[] = [];
+  for (const row of raw.split(/\r?\n/)) {
+    if (!/^\s*\|/.test(row)) continue;
+    const cells = row.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
+    const [header, ...numbers] = cells;
+    if (!header || numbers.length < 3 || !numbers.every((cell) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(cell))) continue;
+    const values = numbers.map(Number);
+    if (!values.every(Number.isFinite)) continue;
+    const name = normalizePromptText(header).replace(/[\s()]/g, '');
+    const beam = beamFit && name.match(/^([zd])\/(m|mm|cm|μm|um)$/i);
+    if (beam) {
+      const unit = units.resolve(beam[2]!);
+      if (unit?.canonicalUnitId === 'm') {
+        series.push({ label: beam[1]!.toLowerCase() === 'z' ? 'beam_z' : 'beam_d', unit: 'm', values: values.map((v) => v * unit.scaleToCanonical), rawText: row });
+      }
+    } else if (/^H\/J\/(m|cm)(?:\^?2|²)$/i.test(name)) {
+      series.push({ label: 'lidt_h', unit: name.toLowerCase().includes('cm') ? 'J/cm²' : 'J/m²', values, rawText: row });
+    } else if (/^(?:每档)?(?:测试点数|总点数)$/.test(name)) {
+      series.push({ label: 'lidt_total', values, rawText: row });
+    } else if (/^(?:每档)?(?:损伤点数|致损点数)$/.test(name)) {
+      series.push({ label: 'lidt_damaged', values, rawText: row });
+    }
+  }
+  return series;
 }
 
 export class RuleBasedFormulaParser implements FormulaParser {
@@ -616,14 +689,24 @@ export class RuleBasedFormulaParser implements FormulaParser {
       objectLabel = symbolHint;
     } else if (/(?:^|[\s(（])P_?peak\s*[=为]?\s*$/i.test(symTail)) {
       symbolHint = 'P_peak';
+    } else if (/(?:^|[\s(（])(?:P_?max|I_?max)\s*[=为]?\s*$/i.test(symTail)) {
+      symbolHint = 'P_max';
+    } else if (/(?:^|[\s(（])(?:P_?min|I_?min)\s*[=为]?\s*$/i.test(symTail)) {
+      symbolHint = 'P_min';
     } else if (/(?:^|[\s(（])P_?bg\s*[=为]?\s*$/i.test(symTail)) {
       symbolHint = 'P_bg';
     } else if (/(?:^|[\s(（])P_?fit\s*[=为]?\s*$/i.test(symTail)) {
       symbolHint = 'P_fit';
-    } else if (/(?:^|[\s(（])(?:τ_?meas|t_?meas)\s*[=为]?\s*$/i.test(symTail)) {
+    } else if (/(?:^|[\s(（])(?:τ_?meas|t_?meas|τ_?m|t_?m)\s*[=为]?\s*$/i.test(symTail)) {
       symbolHint = 't_meas';
     } else if (/(?:^|[\s(（])(?:τ_?sys|t_?sys)\s*[=为]?\s*$/i.test(symTail)) {
       symbolHint = 't_sys';
+    } else if (/(?:^|[\s(（])(?:τ_?det|t_?det)\s*[=为]?\s*$/i.test(symTail)) {
+      symbolHint = 't_det';
+    } else if (/(?:^|[\s(（])(?:τ_?osc|t_?osc)\s*[=为]?\s*$/i.test(symTail)) {
+      symbolHint = 't_osc';
+    } else if (/(?:^|[\s(（])(?:τ_?0|t_?0)\s*[=为]?\s*$/i.test(symTail) && /空腔|衰荡|CRDS/i.test(win)) {
+      symbolHint = 'tau0';
     } else if (/(?:^|[\s(（])(?:τ_?ac|t_?ac)\s*[=为]?\s*$/i.test(symTail)) {
       symbolHint = 't_ac';
     } else if (/(?:^|[\s(（])(?:τ_?1|t_?1)\s*[=为]?\s*$/i.test(symTail)) {
@@ -648,6 +731,22 @@ export class RuleBasedFormulaParser implements FormulaParser {
       symbolHint = 'dh';
     } else if (/(?:^|[\s(（])(?:ΔW|W_?rms|W_?pv)\s*[=为]?\s*$/i.test(symTail)) {
       symbolHint = 'dW';
+    } else if (/(?:^|[\s(（])(?:I_?11|I_?∥)\s*[=为]?\s*$/.test(symTail)) {
+      symbolHint = 'i_par';
+    } else if (/(?:^|[\s(（])(?:I_?9|I_?⊥)\s*[=为]?\s*$/.test(symTail)) {
+      symbolHint = 'i_perp';
+    } else if (/(?:^|[\s(（])I_?[aA]\s*[=为]?\s*$/.test(symTail)) {
+      symbolHint = 'i_a';
+    } else if (/(?:^|[\s(（])I_?[bB]\s*[=为]?\s*$/.test(symTail)) {
+      symbolHint = 'i_b';
+    } else if (/(?:^|[\s(（])I_?[cC]\s*[=为]?\s*$/.test(symTail)) {
+      symbolHint = 'i_c';
+    } else if (/(?:^|[\s(（])β\s*[=为]?\s*$/.test(symTail) && /硫酸钡|漫反射|标样|标准样品|散射损耗|积分球/.test(win)) {
+      symbolHint = 'eta_std';
+    } else if (/(?:^|[\s(（])[Yy]\s*[=为]?\s*$/.test(symTail) && /像点间距|像间距|自准直|平行差/.test(win)) {
+      symbolHint = 'y_sep';
+    } else if (/(?:^|[\s(（])b\s*[=为]?\s*$/.test(symTail) && /线宽|分辨力|分辨率/.test(win)) {
+      symbolHint = 'b_line';
     } else if (/(?:^|[\s(（])m\s*[=为]\s*$/.test(symTail) && !unitToken) {
       symbolHint = 'm_ord';
     } else if (/(?:^|[\s(（])n\s*[=为]?\s*$/.test(symTail) && /(?:次数|样本|测量|重复)/.test(win)) {
@@ -692,18 +791,20 @@ export class RuleBasedFormulaParser implements FormulaParser {
     else if (symbolHint === 'lidar_r' || (/探测距离|测距/.test(win) && /雷达|LiDAR/i.test(win))) roleHint = 'lidar_range';
     else if (/全角|Θ/.test(win)) roleHint = 'full_angle';
     else if (/半角/.test(win)) roleHint = 'half_angle';
-    else if (/d86\.5|d_?\{?86\.5\}?|1\/e\^?2/i.test(win)) roleHint = 'd865';
+    else if (/d86\.5|d_?\{?86\.5\}?|1\/e(?:\^?2|²)/i.test(win)) roleHint = 'd865';
     else if (/位置差|位移间距|Δx/.test(win)) roleHint = 'delta_x';
     else if (/84%|x_?84|x84/i.test(win)) roleHint = 'x84';
     else if (/16%|x_?16|x16/i.test(win)) roleHint = 'x16';
     else if (/距离束腰|距束腰|轴向距离/.test(win)) roleHint = 'axial';
     else if (/瑞利长度/.test(win)) roleHint = 'rayleigh';
     else if (/圆桶|桶内/.test(win)) roleHint = 'bucket';
+    else if (symbolHint === 't_det' || /探测器[^，。；\n]{0,8}响应时间/i.test(win)) roleHint = 'det';
+    else if (symbolHint === 't_osc' || /示波器[^，。；\n]{0,8}上升时间/i.test(win)) roleHint = 'osc';
     else if (/系统(?:自身)?响应时间|系统响应|τ_?sys/i.test(win)) roleHint = 'sys';
     else if (/自相关(?:迹|信号|半高全宽)?|τ_?ac/i.test(win)) roleHint = 'autocorr';
-    else if (/被检|实测|示值|仪器测得|τ_?meas/i.test(win)) roleHint = 'meas';
+    else if (symbolHint === 't_meas' || /被检|实测|示值|仪器测得|测得脉宽|τ_?meas/i.test(win)) roleHint = 'meas';
     else if (/线性拟合|拟合预期|拟合值|P_?fit/i.test(win)) roleHint = 'fit';
-    else if (/长边|(?<![波长焦点效])长(?:\s*a)?\s*[为=:]?\s*$/.test(win)) roleHint = 'length_side';
+    else if (/长边|(?<![波长焦点效条])长(?:\s*a)?\s*[为=:]?\s*$/.test(win) && !/划痕/.test(win)) roleHint = 'length_side';
     else if (/短边|(?<![脉线束光带半])宽(?:\s*b)?\s*[为=:]?\s*$/.test(win)) roleHint = 'width_side';
     else if (/\bMPE\b|最大允许照射量/i.test(win)) roleHint = 'mpe';
     else if (/光密度|\bOD\b\s*[=为]?$/i.test(win)) roleHint = 'od';
@@ -711,30 +812,45 @@ export class RuleBasedFormulaParser implements FormulaParser {
     else if (/斯托克斯|拉曼散射(?:光)?波长|散射(?:光)?波长|λ_?s/i.test(win)) roleHint = 'stokes';
     else if (symbolHint === 'tau1' || /原脉宽|初始脉宽|脉宽从/i.test(win)) roleHint = 'tau1';
     else if (symbolHint === 'tau2' || /新脉宽|目标脉宽|缩放至脉宽|变换至.*脉宽/i.test(win)) roleHint = 'tau2';
+    else if (/照射时间|暴露时间|防护时间|T_?exp/i.test(win)) roleHint = 'exposure_time';
+    else if (!/衰荡|光子寿命/.test(win) && /(?:脉宽|脉冲宽度)\s*τ?\s*[=为:：]?\s*$|(?<![a-zA-Z_])τ\s*[=为]\s*$/.test(symTail)) roleHint = 'pulse_width';
     else if (symbolHint === 'H1' || /原损伤阈值|初始损伤阈值/i.test(win)) roleHint = 'fluence_1';
     else if (symbolHint === 'H2' || /目标损伤阈值|新损伤阈值|损伤阈值提高至/i.test(win)) {
       roleHint = 'fluence_2';
       objectLabel = 'fluence_2';
     }
+    else if (symbolHint === 'i_par' || /光电接收器\s*11|平行偏振/.test(win)) roleHint = 'wp_par';
+    else if (symbolHint === 'i_perp' || /光电接收器\s*9|垂直偏振/.test(win)) roleHint = 'wp_perp';
+    else if (symbolHint === 'i_a' || (/空测|背景光强/.test(win) && /散射|积分球/.test(win))) roleHint = 'scat_bg';
+    else if (symbolHint === 'i_b' || (/被测(?:元件|样品)/.test(win) && /光强/.test(win))) roleHint = 'scat_sample';
+    else if (symbolHint === 'i_c' || (/(?:标准样品|标样)/.test(win) && /光强/.test(win))) roleHint = 'scat_std';
+    else if (symbolHint === 'eta_std' || /(?:标样|标准样品|硫酸钡|漫反射)[^，。；\n]{0,16}(?:散射损耗|η|β)|散射损耗\s*[ηβ]\s*[=为]?\s*$/.test(win)) roleHint = 'scat_std_loss';
+    else if (symbolHint === 'y_sep' || /像点间距|像间距|自准直像[^，。；\n]{0,6}间距/.test(win)) roleHint = 'image_sep';
+    else if (symbolHint === 'b_line' || /极限线宽|图形线宽|分辨率板[^，。；\n]{0,6}线宽/.test(win)) roleHint = 'line_width';
+    else if (/条纹数|干涉条纹/.test(win) && !unitToken) roleHint = 'fringe_count';
     else if (symbolHint === 'm_ord' || /衍射级次|\d+\s*级(?:\(|（)?m\s*[=为]?\s*$/.test(win)) roleHint = 'order';
     else if (/光栅常数|光栅周期|刻线间距|刻线密度/.test(win)) roleHint = 'grating_period';
-    else if (/I_?0|初始|输入(?:电|泵浦)?功率|泵浦功率|入射/.test(win)) roleHint = 'in';
+    else if (/标称(?:测试)?(?:光斑|参考)?直径/.test(win)) roleHint = 'ref';
+    else if (/I_?0|P_?in\b|初始|输入(?:平均)?(?:电|泵浦)?功率|泵浦功率/i.test(win) || (/入射/.test(win) && !/直径|光斑|光束/.test(win))) roleHint = 'in';
     else if (/I_?1|直通|基准/.test(win)) roleHint = 'ref';
     else if (/总输出功率|总功率/.test(win)) roleHint = 'total';
-    else if (/I_?2|双反射|两次反射|输出激光功率|输出功率/.test(win)) roleHint = 'out';
+    else if (/I_?2|P_?out\b|双反射|两次反射|(?:激光)?输出(?:平均|激光)?功率|输出功率/i.test(win)) roleHint = 'out';
     else if (/峰值功率|P_?peak/i.test(win)) roleHint = 'peak';
     else if (/背景(?:底噪|光)?功率|基底功率|P_?bg/i.test(win)) roleHint = 'bg';
     else if (/(?:保留因子|衰减因子)\s*F?\s*[=为]?$/i.test(symTail) || (/(?:^|[\s，,;；])F\s*[=为]\s*$/.test(symTail) && !/精细度/.test(win))) roleHint = 'factor';
     else if (/自由光谱区|自由光谱程|\bFSR\b/i.test(win)) roleHint = 'fsr';
     else if (/半峰全宽|\bFWHM\b/i.test(win)) roleHint = 'fwhm';
+    else if (symbolHint === 'tau0' || (/空腔/.test(win) && /衰荡时间/.test(win))) roleHint = 'ringdown_empty';
+    else if (/(?:放入|插入|有样|待测镜)[^，。；\n]{0,10}衰荡时间/.test(win)) roleHint = 'ringdown_sample';
     else if (/衰荡时间/.test(win)) roleHint = 'ringdown';
     else if (/表面面形|面形误差|Δh/i.test(win)) roleHint = 'surface_err';
     else if (symbolHint === 'loss' || (/(?:单界面)?损耗\s*L?\s*[=为]?$/.test(symTail) && !unitToken)) roleHint = 'loss';
+    else if (/A类(?:相对|标准)?不确定度|\bu_?A\b/i.test(win)) roleHint = 'ua';
+    else if (/B类(?:相对|标准)?不确定度|\bu_?B\b/i.test(win)) roleHint = 'ub';
+    else if (/合成(?:相对|标准)?不确定度|\bu_?c\b/i.test(win)) roleHint = 'combined_u';
+    else if (/(?:相对)?扩展不确定度|\bU_?ext\b/i.test(win)) roleHint = 'expanded_u';
     else if (/平均响应|平均值|均值/.test(win)) roleHint = 'avg';
     else if (/标准参考|标准值|标准功率|P_?ref/i.test(win)) roleHint = 'std';
-    else if (/A类(?:标准)?不确定度|\bu_?A\b/i.test(win)) roleHint = 'ua';
-    else if (/B类(?:标准)?不确定度|\bu_?B\b/i.test(win)) roleHint = 'ub';
-    else if (/合成(?:标准)?不确定度|\bu_?c\b/i.test(win)) roleHint = 'combined_u';
     else if (symbolHint === 'k_cov' || /包含因子|\bk\s*[=为]?$/i.test(symTail)) roleHint = 'k_cov';
     else if (/标准偏差|\bs\s*[=为]?$/.test(symTail)) roleHint = 'std_dev';
     else if (symbolHint === 'n_cnt' || /测量次数|重复次数|\bn\s*[=为]?$/.test(symTail)) roleHint = 'sample_n';
@@ -749,12 +865,12 @@ export class RuleBasedFormulaParser implements FormulaParser {
     else if (/透射率|透过率|\bT\s*[=为]?$/.test(win)) roleHint = 'transmit';
     else if (/实际/.test(win)) roleHint = 'real';
     else if (/理想/.test(win)) roleHint = 'ideal';
-    else if (/最大|P_?max/i.test(win)) roleHint = 'max';
-    else if (/最小|P_?min/i.test(win)) roleHint = 'min';
+    else if (/最大|P_?max|I_?max/i.test(win)) roleHint = 'max';
+    else if (/最小|P_?min|I_?min/i.test(win)) roleHint = 'min';
     else if (symbolHint === 'u' || (win.lastIndexOf('物距') > win.lastIndexOf('像距') && /物距/.test(win))) roleHint = 'object';
     else if (symbolHint === 'v' || /像距/.test(win)) roleHint = 'image';
     else if (/焦面|焦平面|d_?f\b|w_?f\b|ω_?f\b/i.test(win)) roleHint = 'focal';
-    else if (!/(?:占空比|duty)/i.test(win) && /通光口径|入瞳.*口径|孔径.*\bD\b|\bD\s*[=为]\s*$/.test(symTail)) roleHint = 'aperture';
+    else if (!/(?:占空比|duty)/i.test(win) && /通光口径|有效口径|入瞳.*口径|孔径.*\bD\b|\bD\s*[=为]\s*$/.test(symTail)) roleHint = 'aperture';
     else if (/(?:束腰|光阑半宽|束腰半宽|ω_?0|w_?0|d_?0)/i.test(win)) roleHint = 'waist';
 
     if (symbolHint && /^S[0-3]$/.test(symbolHint)) {
@@ -788,8 +904,10 @@ export class RuleBasedFormulaParser implements FormulaParser {
       kinds = ['power'];
     } else if (symbolHint === 'P_max' || symbolHint === 'P_min' || symbolHint === 'P_ref' || symbolHint === 'P_peak' || symbolHint === 'P_bg' || symbolHint === 'P_fit') {
       kinds = ['power'];
-    } else if (symbolHint === 't_meas' || symbolHint === 't_sys' || symbolHint === 't_ac' || symbolHint === 'tau1' || symbolHint === 'tau2') {
+    } else if (symbolHint === 't_meas' || symbolHint === 't_sys' || symbolHint === 't_det' || symbolHint === 't_osc' || symbolHint === 'tau0' || symbolHint === 't_ac' || symbolHint === 'tau1' || symbolHint === 'tau2') {
       kinds = ['time'];
+    } else if (symbolHint === 'eta_std') {
+      kinds = ['dimensionless'];
     } else if (symbolHint === 'H1' || symbolHint === 'H2') {
       kinds = ['fluence'];
     } else if (symbolHint === 'lam0' || symbolHint === 'lams') {
@@ -798,6 +916,10 @@ export class RuleBasedFormulaParser implements FormulaParser {
       kinds = ['distance'];
     } else if (symbolHint === 'alpha') {
       kinds = ['wavenumber'];
+    } else if (symbolHint === 'i_par' || symbolHint === 'i_perp' || symbolHint === 'i_a' || symbolHint === 'i_b' || symbolHint === 'i_c') {
+      kinds = ['power'];
+    } else if (symbolHint === 'y_sep' || symbolHint === 'b_line') {
+      kinds = ['distance'];
     } else if (symbolHint === 'm_ord') {
       kinds = ['dimensionless'];
     } else if (symbolHint && /^n[012]?$/.test(symbolHint)) {
@@ -816,7 +938,7 @@ export class RuleBasedFormulaParser implements FormulaParser {
       if (/(?:光程差|δ)/.test(win)) kinds.push('optical_path_diff');
       if (/(?:物距|像距|厚度|腔长|瑞利长度|轴向距离|距束腰|(?<!多)位置|位移差|波前|面形|表面误差|光栅常数|光栅周期|刻线间距|长边|短边|距离|路程|位移|(?<![波长焦点效脉线束半])[长宽]\s*[ab]?\s*[为=:]?\s*$)/.test(win)) kinds.push('distance');
       if (/(?:发散角|束散角|入射角|补偿转角|消光.*角|闪耀角|利特罗角|指向.*角|漂移角|角度|γ)/.test(win)) kinds.push('angle');
-      if (/(?:输出功率|平均功率|峰值功率|泵浦功率|输入功率|功率|I_?[012])/.test(win)) kinds.push('power');
+      if (/(?:输出功率|平均功率|峰值功率|泵浦功率|输入功率|功率|I_?[012]|I_?max|I_?min)/i.test(win)) kinds.push('power');
       if (/(?:重复频率|重频|自由光谱区|自由光谱程|半峰全宽|\bFSR\b|\bFWHM\b|每秒振动|频率)/i.test(win)) kinds.push('frequency');
       if (/(?:单脉冲能量|脉冲能量|能量)/.test(win)) kinds.push('energy');
       if (/(?:相速度|速度)/.test(win)) kinds.push('speed');
@@ -830,9 +952,11 @@ export class RuleBasedFormulaParser implements FormulaParser {
       if (/(?:电压)/.test(win)) kinds.push('voltage');
       if (/(?:电流)/.test(win)) kinds.push('current');
       if (/(?:电阻)/.test(win)) kinds.push('resistance');
+      if (/(?:电容)/.test(win)) kinds.push('capacitance');
       if (/(?:阈值增益|损耗系数|波数|拉曼频移|\bα\b|cm\^-1|m\^-1)/.test(win)) kinds.push('wavenumber');
       if (/(?:\bMPE\b|最大允许照射量|能量密度|损伤阈值)/i.test(win)) kinds.push('fluence');
-      if (/(?:\bMPE\b|最大允许照射量|辐照度|功率密度|峰值光强)/i.test(win)) kinds.push('irradiance');
+      if (/(?:线功率密度)/.test(win)) kinds.push('linear_power_density');
+      if (/(?:\bMPE\b|最大允许照射量|辐照度|(?<!线)功率密度|峰值光强)/i.test(win)) kinds.push('irradiance');
       if (/(?:应力光系数|\bB\b)/.test(win)) kinds.push('stress_optic_const');
       if (/(?:压应力|应力|\bP\b)/.test(win)) kinds.push('stress');
       if (/(?:光束参数乘积|\bBPP\b)/i.test(win)) kinds.push('bpp');
@@ -939,6 +1063,28 @@ export class RuleBasedFormulaParser implements FormulaParser {
         end: tcMatch.index + clause.length,
       });
     }
+    // 支持“求：(1) ...；(2) ...；(3) ...。”或“计算：① ...；② ...”类分号分隔的多小问目标列表（遇简述/判定等概念问止步）
+    const numberedTargetListRegex =
+      /(?:求|计算|试求|算出|推算|确定)\s*[:：]?\s*((?:\(1\)|①|1[、.])[^。\n]+)/g;
+    let ntMatch: RegExpExecArray | null;
+    while ((ntMatch = numberedTargetListRegex.exec(normalized)) !== null) {
+      const rawList = ntMatch[1]!;
+      const parts = rawList.split(/[；;]/);
+      let cursor = ntMatch.index;
+      for (const p of parts) {
+        const trimmed = p.trim();
+        if (!trimmed) continue;
+        if (/(?:简述|说明|为何|为什么|比较|对比|判定|简答|写出|阐述|分析|讨论)/.test(trimmed)) {
+          break;
+        }
+        targetClauses.push({
+          clause: trimmed,
+          start: cursor,
+          end: cursor + trimmed.length,
+        });
+        cursor += p.length + 1;
+      }
+    }
 
     for (const tc of targetClauses) {
       // 将多目标子句按“、/和/以及/及/与/,/，”拆分，避免长句只匹配出单个目标并准确统计同量种出现次数
@@ -981,7 +1127,8 @@ export class RuleBasedFormulaParser implements FormulaParser {
     }
 
     // 3.5 提取逗号/顿号分隔的多值实验数据序列（如 24.8, 25.1, 24.9... μs），防止被误截断
-    const dataSeries: DataSeriesFact[] = [];
+    const isBeamFit = /双曲线|双曲拟合|ABC\s*拟合/i.test(normalized);
+    const dataSeries = readCourseTableRows(text, isBeamFit, this.unitRegistry);
     const seriesSpans: Array<{ start: number; end: number }> = [];
     const seriesRegex = new RegExp(
       `([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:\\s*[,，、]\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)){2,})\\s*(${UNIT_ALTERNATION})?`,
@@ -1002,13 +1149,18 @@ export class RuleBasedFormulaParser implements FormulaParser {
       const serUnit = serMatch[2]?.trim();
       let label = 'series';
       if (/衰荡时间/.test(serPrefix)) label = 'crds_tau';
+      else if (isBeamFit && /(?:位置|坐标|\bz)\s*z?\s*(?:[=:：]|为)?\s*$/i.test(serPrefix)) label = 'beam_z';
+      else if (isBeamFit && /(?:光斑直径|束宽|\bd)\s*d?\s*(?:[=:：]|为)?\s*$/i.test(serPrefix)) label = 'beam_d';
       else if (/功率|读数/.test(serPrefix)) label = 'power_series';
       else if (/波长/.test(serPrefix)) label = 'wavelength_series';
+      const beamUnit = (label === 'beam_z' || label === 'beam_d') && serUnit
+        ? this.unitRegistry.resolve(serUnit)
+        : undefined;
 
       dataSeries.push({
         label,
-        unit: serUnit,
-        values,
+        unit: beamUnit?.canonicalUnitId === 'm' ? 'm' : serUnit,
+        values: beamUnit?.canonicalUnitId === 'm' ? values.map((v) => v * beamUnit.scaleToCanonical) : values,
         rawText: serMatch[0],
       });
       seriesSpans.push({ start: serStart, end: serEnd });
@@ -1034,6 +1186,36 @@ export class RuleBasedFormulaParser implements FormulaParser {
       }
     }
 
+    // 3.5b 提取双曲线成对测点写法（如 “z = -200 mm 时 D = 1.44 mm，z = 0 mm 时 D = 0.80 mm ...”）
+    if (isBeamFit && !(dataSeries.some((s) => s.label === 'beam_z') && dataSeries.some((s) => s.label === 'beam_d'))) {
+      const pairRegex =
+        /z\s*[=为:：]?\s*([+-]?\d+(?:\.\d+)?)\s*(mm|cm|m|μm|um)?[^，。；;\n]{0,12}(?:D|d)\s*[=为:：]?\s*(\d+(?:\.\d+)?)\s*(mm|cm|m|μm|um)/g;
+      const zVals: number[] = [];
+      const dVals: number[] = [];
+      const pairSpans: Array<{ start: number; end: number }> = [];
+      let pm: RegExpExecArray | null;
+      while ((pm = pairRegex.exec(normalized)) !== null) {
+        const zv = Number(pm[1]);
+        const dv = Number(pm[3]);
+        const zu = pm[2] ?? pm[4]!;
+        const du = pm[4]!;
+        const zc = this.unitRegistry.convertToCanonical(zv, zu);
+        const dc = this.unitRegistry.convertToCanonical(dv, du);
+        if (zc.ok && dc.ok && dc.canonicalValue > 0) {
+          zVals.push(zc.canonicalValue);
+          dVals.push(dc.canonicalValue);
+          pairSpans.push({ start: pm.index, end: pm.index + pm[0].length });
+        }
+      }
+      if (zVals.length >= 3) {
+        dataSeries.push(
+          { label: 'beam_z', unit: 'm', values: zVals, rawText: `z=[${zVals.length} points]` },
+          { label: 'beam_d', unit: 'm', values: dVals, rawText: `D=[${dVals.length} points]` },
+        );
+        seriesSpans.push(...pairSpans);
+      }
+    }
+
     // 3.6 提取光栅刻线密度（如 600 线/mm、1200 lines/mm）自动换算为光栅常数 d = 1 / 密度 (m)
     const grateDensityRegex = /(\d+(?:\.\d+)?)\s*(?:线|刻线|lines?)\s*\/\s*(mm|cm|m)\b/gi;
     let gdMatch: RegExpExecArray | null;
@@ -1056,6 +1238,60 @@ export class RuleBasedFormulaParser implements FormulaParser {
         state: 'resolved',
         source: FACT_SOURCE.RULE_INFERRED,
       });
+    }
+
+    // 3.7 提取矩形尺寸乘积写法（如 25 mm × 10 mm、40×20 mm），自动绑定长边与短边角色
+    if (/矩形|长方形|窗口|零件|玻璃|元件|镜片|等效圆?直径|麻点|划痕|表面质量/.test(normalized)) {
+      const rectDimRegex =
+        /(\d+(?:\.\d+)?)\s*(mm|cm|m|毫米|厘米|米)?\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*(mm|cm|m|毫米|厘米|米)(?=$|[\s,，。；;、）)\]}]|[^a-zA-Z0-9_])/g;
+      let rdMatch: RegExpExecArray | null;
+      while ((rdMatch = rectDimRegex.exec(normalized)) !== null) {
+        const v1 = Number(rdMatch[1]);
+        const u2 = rdMatch[4]!;
+        const u1 = rdMatch[2] ?? u2;
+        const v2 = Number(rdMatch[3]);
+        if (!Number.isFinite(v1) || !Number.isFinite(v2) || v1 <= 0 || v2 <= 0) continue;
+        const c1 = this.unitRegistry.convertToCanonical(v1, u1);
+        const c2 = this.unitRegistry.convertToCanonical(v2, u2);
+        if (!c1.ok || !c2.ok) continue;
+        const spanStart = rdMatch.index;
+        const spanEnd = spanStart + rdMatch[0].length;
+        seriesSpans.push({ start: spanStart, end: spanEnd });
+        const firstIsLong = c1.canonicalValue >= c2.canonicalValue;
+        const sides = [
+          {
+            val: v1,
+            rawUnit: c1.originalUnitSymbol,
+            canonicalValue: c1.canonicalValue,
+            canonicalUnitId: c1.canonicalUnitId,
+            rawText: `${rdMatch[1]} ${u1}`,
+            roleHint: firstIsLong ? 'length_side' : 'width_side',
+          },
+          {
+            val: v2,
+            rawUnit: c2.originalUnitSymbol,
+            canonicalValue: c2.canonicalValue,
+            canonicalUnitId: c2.canonicalUnitId,
+            rawText: `${rdMatch[3]} ${u2}`,
+            roleHint: firstIsLong ? 'width_side' : 'length_side',
+          },
+        ];
+        for (const side of sides) {
+          facts.push({
+            factId: `fact-val-${facts.length + 1}`,
+            span: { start: spanStart, end: spanEnd, rawText: side.rawText },
+            kindCandidates: ['distance'],
+            roleHint: side.roleHint,
+            numericValue: side.val,
+            rawUnit: side.rawUnit,
+            canonicalValue: side.canonicalValue,
+            canonicalUnitId: side.canonicalUnitId,
+            negated: false,
+            state: 'resolved',
+            source: FACT_SOURCE.PROMPT,
+          });
+        }
+      }
     }
 
     // 4. 提取“数值 + 单位”物理量事实（跳过数据序列区间、“第10章”、“表1”、“355 nm 连续工作”等非目标参数）
@@ -1100,7 +1336,7 @@ export class RuleBasedFormulaParser implements FormulaParser {
       let inferredUnit = rawUnitStr;
       if (!rawUnitStr) {
         const isParamEq =
-          /(?:折射率\s*n_?[012]?|n_?[012]?\s*|脉冲数\s*S?|损耗\s*L?|倍|保留因子\s*F?|衰减因子\s*F?|精细度\s*F?|F|透过率\s*T?|透射率\s*T?|反射率\s*(?:R_?[12]?)?|R_?[12]?(?:\s*=\s*R_?2)?|(?:衍射级次|级次)\s*m?|m\s*|占空比\s*D?|(?:桶中功率(?:占比)?\s*)?PIB|电光效率\s*η?|转换效率\s*η?|包含因子\s*k?|测量次数\s*n?|重复次数\s*n?|次数\s*n?|标准偏差\s*s?|不确定度\s*u_?[ABc]?|光密度\s*OD?|OD|每秒振动|光束质量(?:因子)?\s*(?:M\^?2|M²)?|M\^?2|M²)\s*[=为]\s*$/i.test(
+          /(?:折射率\s*n_?[012]?|n_?[012]?\s*|脉冲数\s*S?|损耗\s*L?|倍|保留因子\s*F?|衰减因子\s*F?|精细度\s*F?|F|透过率\s*T?|透射率\s*T?|反射率\s*(?:R_?[12]?)?|R_?[12]?(?:\s*=\s*R_?2)?|(?:衍射级次|级次|条纹数)\s*[mM]?|[mM]\s*|占空比\s*D?|(?:桶中功率(?:占比)?\s*)?PIB|电光效率\s*η?|转换效率\s*η?|散射损耗\s*[ηβ]?|β|包含因子\s*k?|测量次数\s*n?|重复次数\s*n?|次数\s*n?|标准偏差\s*s?|不确定度\s*u_?[ABc]?|光密度\s*OD?|OD|每秒振动|光束质量(?:因子)?\s*(?:M\^?2|M²)?|M\^?2|M²)\s*[=为]\s*$/i.test(
             prefix,
           ) ||
           /(?:折射率\s*n|脉冲数\s*S|光密度\s*OD|M\^?2|M²|倍)\s*$/.test(prefix);
@@ -1116,7 +1352,11 @@ export class RuleBasedFormulaParser implements FormulaParser {
       if (/GB\/T|GJB|ISO|JJG|JJF|表|第|图|-on-/.test(prefix.slice(-8)) || /^-on-/.test(suffix)) {
         continue;
       }
-      if (rawUnitStr === '%' && /(?:84|16)$/.test(rawNumStr) && /^\s*(?:位置|功率|透过|与|到|至|和)/.test(suffix)) {
+      if (rawUnitStr === '%' && /(?:84|16)$/.test(rawNumStr) && /^\s*(?:处|位置|功率|透过|与|到|至|和)/.test(suffix)) {
+        continue;
+      }
+      // 跳过概念简答问句中的阈值/量级举例百分比（如“为何仅 CRDS 能测 99.99% 以上高反镜”）
+      if (rawUnitStr === '%' && /(?:能测|可达|测到|只能|仅|为何|为什么|约)/.test(prefix) && /^\s*(?:以上|以下|左右)/.test(suffix)) {
         continue;
       }
 
@@ -1147,16 +1387,43 @@ export class RuleBasedFormulaParser implements FormulaParser {
         (n) => start >= n.span.start && end <= n.span.end,
       );
 
-      // 补充：若后续明确写“（半角）”或“(半角)”，覆盖 roleHint
+      // 补充：若后续明确写“（半角）”或“(半角)”，覆盖 roleHint；表面疵病麻点直径/划痕长度单独隔离角色，避免串绑光束/束腰直径与矩形长边
       let roleHint = hints.roleHint;
+      let kindCandidates = hints.kindCandidates;
       if (/^\s*\(半角\)/.test(suffix)) roleHint = 'half_angle';
       if (/^\s*\(全角\)/.test(suffix)) roleHint = 'full_angle';
+      if (unitDef?.canonicalUnitId === 's' && /^\s*(?:的)?\s*(?:照射时间|暴露时间|防护时间)/.test(suffix)) {
+        roleHint = 'exposure_time';
+      }
+      if (!rawUnitStr && /^\s*条\s*(?:干涉)?条纹/.test(suffix)) {
+        roleHint = 'fringe_count';
+        kindCandidates = ['dimensionless'];
+      }
+      if (unitDef?.canonicalUnitId === 'm') {
+        if (/(?:护目镜|防护镜)/.test(normalized) &&
+          (/^\s*(?:的)?原表/.test(suffix) || /(?:标称|参考)(?:光斑)?直径\s*[=为:：]?\s*$/.test(prefix))) {
+          roleHint = 'ref';
+        } else if (
+          /(?:条|划痕)\s*(?:长|长度)?\s*[=为:：]?\s*$/.test(prefix) ||
+          (/划痕/.test(prefix) && /长/.test(prefix) && !/麻点\s*直径/.test(prefix)) ||
+          /^\s*(?:的)?\s*(?:\d+\s*[#级]|级数|等级|(?:长|短)?划痕)/.test(suffix)
+        ) {
+          roleHint = 'scratch_length';
+          kindCandidates = ['distance'];
+        } else if (
+          /^\s*(?:的)?\s*麻点/.test(suffix) ||
+          /麻点[^，。；;\n]{0,10}直径\s*[=为:：]?\s*$/.test(prefix)
+        ) {
+          roleHint = 'pit_diameter';
+          kindCandidates = ['diameter'];
+        }
+      }
 
       if (!unitDef && rawUnitStr) {
         facts.push({
           factId: `fact-val-${facts.length + 1}`,
           span: { start, end, rawText: numMatch[0] },
-          kindCandidates: hints.kindCandidates,
+          kindCandidates,
           roleHint,
           symbolHint: hints.symbolHint,
           objectLabel: hints.objectLabel,
@@ -1174,7 +1441,7 @@ export class RuleBasedFormulaParser implements FormulaParser {
       facts.push({
         factId: `fact-val-${facts.length + 1}`,
         span: { start, end, rawText: numMatch[0] },
-        kindCandidates: hints.kindCandidates,
+        kindCandidates,
         roleHint,
         symbolHint: hints.symbolHint,
         objectLabel: hints.objectLabel,
@@ -1184,8 +1451,34 @@ export class RuleBasedFormulaParser implements FormulaParser {
         canonicalValue: conv.ok ? conv.canonicalValue : undefined,
         canonicalUnitId: conv.ok ? conv.canonicalUnitId : undefined,
         negated: isNegated,
-        state: hints.kindCandidates.length <= 1 ? 'resolved' : 'ambiguous',
+        state: kindCandidates.length <= 1 ? 'resolved' : 'ambiguous',
         source: FACT_SOURCE.PROMPT,
+      });
+    }
+
+    // 若同时给出探测器响应时间 τ_det 与示波器上升时间 τ_osc 且未直接给系统响应时间 τ_sys，自动合成 τ_sys = √(τ_det² + τ_osc²)
+    const detTimeFact = facts.find(
+      (f) => !f.isTarget && !f.negated && f.roleHint === 'det' && f.canonicalValue !== undefined && f.canonicalUnitId === 's',
+    );
+    const oscTimeFact = facts.find(
+      (f) => !f.isTarget && !f.negated && f.roleHint === 'osc' && f.canonicalValue !== undefined && f.canonicalUnitId === 's',
+    );
+    const hasSysTimeFact = facts.some((f) => !f.isTarget && !f.negated && f.roleHint === 'sys');
+    if (detTimeFact && oscTimeFact && !hasSysTimeFact) {
+      const sysVal = Math.hypot(detTimeFact.canonicalValue!, oscTimeFact.canonicalValue!);
+      facts.push({
+        factId: `fact-val-${facts.length + 1}`,
+        span: { start: 0, end: 0, rawText: `τ_sys = √(τ_det² + τ_osc²) = ${sysVal.toExponential(3)} s` },
+        kindCandidates: ['time'],
+        roleHint: 'sys',
+        symbolHint: 't_sys',
+        numericValue: sysVal,
+        rawUnit: 's',
+        canonicalValue: sysVal,
+        canonicalUnitId: 's',
+        negated: false,
+        state: 'resolved',
+        source: FACT_SOURCE.RULE_INFERRED,
       });
     }
 
